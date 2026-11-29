@@ -1,1 +1,8 @@
 export const VERSION = '0.1.0';
+export {
+  SecretDecryptError,
+  decryptSecret,
+  encryptSecret,
+  last4,
+  parseKeyring,
+} from './crypto/secretbox';

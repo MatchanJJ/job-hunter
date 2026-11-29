@@ -7,8 +7,8 @@ const task = cron.schedule(
   '0 8 * * *',
   () => {
     void jobs
-      .collect()
-      .catch((err: unknown) => log.error({ err }, 'collect failed'));
+      .daily()
+      .catch((err: unknown) => log.error({ err }, 'daily failed'));
   },
   { timezone: 'Asia/Manila' },
 );

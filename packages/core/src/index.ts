@@ -9,3 +9,12 @@ export {
 export { loadEnv } from './env';
 export { createLogger, type Logger } from './log';
 export { DEFAULT_MODELS } from './llm/models';
+export { parseSearchPage, type SearchHit } from './scrape/parseSearchPage';
+export { parseJobPage, type JobDetail } from './scrape/parseJobPage';
+export {
+  keywordFrequency,
+  normalizeKeyword,
+  planKeywords,
+  rotate,
+} from './keywords/plan';
+export { createPoliteFetcher, FetchError } from './scrape/politeFetcher';

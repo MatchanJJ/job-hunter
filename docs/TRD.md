@@ -162,7 +162,7 @@ Server Action `createUserSheet()`: refresh the access token, call `spreadsheets.
    - `runIndex` = the number of completed `collect` runs.
 2. For each keyword, fetch `https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=<encoded>` (one page per keyword, as today) through `PoliteFetcher` (≥ 5,000 ms between requests across the whole process, 30 s timeout, 3 tries with 10 s backoff, `CRAWL_USER_AGENT`, no cookies).
 3. `parseSearchPage(html): { id: string; slug: string; url: string; title: string }[]` is ported from the n8n regex (`/\/jobseekers\/job\/([A-Za-z0-9-]*?)-?(\d{5,})(?=["'?#])/g`). Insert unseen jobs with `detail_status='pending'` and append the keyword to `keywords_hit` for every job found.
-4. Fetch details: `detail_status='pending'` ordered by `found_at`, limit 150, through the same fetcher. `parseJobPage(html)` returns `{ title, employmentType, salary, hoursPerWeek, description (≤1500 chars), pageText (≤6000 chars) }` (ported from n8n's `toText` + `grab`). Success → `done`. A fourth failed attempt → `failed`.
+4. Fetch details: `detail_status='pending'` found in the last 10 days, newest first (`found_at DESC`), limit 150 (Mark's decision: fresh jobs are worth more and anything older can't be scored), through the same fetcher. `parseJobPage(html)` returns `{ title, employmentType, salary, hoursPerWeek, description (≤1500 chars), pageText (≤6000 chars) }` (ported from n8n's `toText` + `grab`). Success → `done`. A fourth failed attempt → `failed`.
 5. Stats: `{ keywords, searchPages, jobsFound, newJobs, detailsFetched, detailsPending }`. If `jobsFound === 0` and `keywords > 0`, send the admin alert "possible block or layout change" and **don't** touch existing data.
 
 ### 7.3 Score (FR-11–FR-14)
@@ -252,13 +252,13 @@ Any message from a chat with no link gets the invite-only reply. Linked users' o
 
 ## 9. Deployment
 
-- **Worker image:** multi-stage Dockerfile, `node:22-slim`, built with `pnpm deploy --filter worker`, non-root user.
+- **Worker image:** multi-stage Dockerfile, `node:22-slim`, the worker is bundled with esbuild into `dist/index.js` and `dist/cli.js` (workspace packages export TS source, so no `pnpm deploy`), non-root user.
 - **VM:** `/opt/job-hunter/docker-compose.yml` with the `worker` service (`restart: unless-stopped`, `mem_limit: 384m`, `env_file: .env`, json-file logs capped at 10 MB × 3). n8n keeps running next to it until cutover.
 - **CI (`ci.yml`, every PR):** pnpm install, lint, typecheck, vitest (Postgres 16 service), `drizzle-kit check`, `next build`.
-- **Migrate (`migrate.yml`, on push to main when `packages/db/migrations/**` changes):** `drizzle-kit migrate` against prod `DATABASE_URL`.
+- **Migrate (`migrate.yml`, on push to main when `packages/db/migrations/**` changes, and `workflow_dispatch`):** `drizzle-kit migrate` against prod `DATABASE_URL`. The deploy workflow calls it first, so a new image never starts against an old schema.
 - **Deploy worker (`deploy-worker.yml`, on push to main touching worker, core or db):** build and push `ghcr.io/matchanjj/job-hunter-worker:{sha,latest}`, then SSH to the VM and run `docker compose pull && docker compose up -d`.
 - **Web:** Vercel project with root `apps/web`, production branch `main`, preview deploys on PRs pointing at a Neon dev branch.
-- **Secrets needed from Mark** (he sets them himself; the builder never handles his secrets): Neon URLs, `ENCRYPTION_KEYS`, Google OAuth client, `SESSION_SECRET`, new bot token, VM SSH key and host for Actions, GHCR pull credentials on the VM.
+- **Secrets needed from Mark** (he sets them himself; the builder never handles his secrets): Neon URLs, `ENCRYPTION_KEYS`, Google OAuth client, `SESSION_SECRET`, new bot token, VM SSH key, host, user and `VM_SSH_KNOWN_HOSTS` for Actions, GHCR pull credentials on the VM.
 
 ## 10. Observability
 

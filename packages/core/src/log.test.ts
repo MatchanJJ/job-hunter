@@ -14,6 +14,19 @@ function capture() {
 }
 
 describe('createLogger', () => {
+  it('serializes non-Error err values and trims cause', () => {
+    const { destination, output } = capture();
+    const log = createLogger({ destination });
+    log.error({ err: null }, 'a');
+    log.error({ err: 'boom' }, 'b');
+    const cause = Object.assign(new Error('inner'), { config: 'SECRET_CFG' });
+    log.error({ err: new Error('outer', { cause }) }, 'c');
+    const out = output();
+    expect(out).toContain('"err":"boom"');
+    expect(out).toContain('"cause":{"type":"Error","message":"inner"}');
+    expect(out).not.toContain('SECRET_CFG');
+  });
+
   it('redacts secrets', () => {
     const { destination, output } = capture();
     createLogger({ destination }).info(

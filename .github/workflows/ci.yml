@@ -34,6 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm --filter @jh/worker build
       - run: pnpm --filter @jh/db exec drizzle-kit check
       - name: Fail if schema changed without a migration
         run: |

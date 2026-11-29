@@ -29,10 +29,19 @@ export const REDACT_PATHS = [
 ];
 
 const safeErr = (e: unknown) => {
+  if (!(e instanceof Error)) return e;
   const { type, message, stack, code, status } = pino.stdSerializers.err(
-    e as Error,
+    e,
   ) as Record<string, unknown>;
-  return { type, message, stack, code, status };
+  const c = e.cause;
+  return {
+    type,
+    message,
+    stack,
+    code,
+    status,
+    ...(c instanceof Error && { cause: { type: c.name, message: c.message } }),
+  };
 };
 
 export function createLogger(

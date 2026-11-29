@@ -265,15 +265,15 @@
 ### Task 11: Container, deploy and side-by-side run
 
 **Files:**
-- Create: `apps/worker/Dockerfile`, `deploy/docker-compose.yml`, `deploy/README.md`, `.github/workflows/deploy-worker.yml`, `.github/workflows/migrate.yml`
+- Create: `apps/worker/Dockerfile`, `deploy/docker-compose.yml`, `deploy/README.md`, `.github/workflows/deploy-worker.yml`, `.github/workflows/migrate.yml`, `scripts/seed-dev-user.ts`
 
 **Interfaces:**
 - Produces: image `ghcr.io/matchanjj/job-hunter-worker:{sha,latest}`, and on the VM `/opt/job-hunter` (service `worker`, `mem_limit: 384m`)
 
 - [ ] **Step 1:** Run `docker build -f apps/worker/Dockerfile .`, then `docker run --rm <img> node dist/cli.js --help`. Expected: it prints the job list, and the image runs as non-root (`docker run --rm <img> id -u` ≠ 0).
-- [ ] **Step 2:** **Ask Mark** to add the GitHub secrets (`VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `DATABASE_URL_PROD`), create `/opt/job-hunter/.env` on the VM, log the VM into GHCR, and add a 2 GiB swap file (`deploy/README.md` has the commands).
-- [ ] **Step 3:** Merge the PR. The deploy workflow pushes the image and the VM runs `docker compose up -d`. Run `docker compose exec worker node dist/cli.js collect`. Expected: a `runs` row with `ok=true` and `jobsFound > 0`, while n8n keeps running.
-- [ ] **Step 4:** Check against n8n for 3 days. ≥ 90% of the job IDs n8n's WF1 found that day for Mark's keywords also appear in `jobs`.
+- [ ] **Step 2:** **Ask Mark** to add the GitHub secrets (`VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `VM_SSH_KNOWN_HOSTS`, `DATABASE_URL_PROD`), create `/opt/job-hunter/.env` on the VM, log the VM into GHCR, and add a 2 GiB swap file (`deploy/README.md` has the commands, in order).
+- [ ] **Step 3:** Merge the PR. The deploy workflow runs Migrate first, pushes the image and the VM runs `docker compose up -d`. Mark then runs the key-less seed script once from a local checkout (`pnpm tsx scripts/seed-dev-user.ts --email <e> --name <n> --profile-file <path> --keywords "react,next.js"`) so collect has a user. Run `docker compose exec worker node dist/cli.js collect`. Expected: a `runs` row with `ok=true` and `jobsFound > 0`, while n8n keeps running.
+- [ ] **Step 4:** Check against n8n for 3 days. ≥ 90% of the job IDs n8n's WF1 found that day, for the keywords both systems search, also appear in `jobs`.
 - [ ] **Step 5:** Commit `ci: build and deploy worker image to vm`. Close PR **Phase 1**.
 
 ---
@@ -381,15 +381,15 @@
 ### Task 16: Seed Mark and calibrate (manual)
 
 **Files:**
-- Create: `scripts/seed-dev-user.ts`
+- Modify: `scripts/seed-dev-user.ts` (created in Task 11 as a key-less seed)
 
 **Interfaces:**
-- Produces: `pnpm tsx scripts/seed-dev-user.ts --email <e> --name <n> --profile-file <path> --keywords "react,python"`. It prompts in the terminal for the LLM key (hidden input) and writes the user (with `onboarded_at = now()`, so collect and score include him), profile and encrypted key. Google and Telegram aren't needed yet.
+- Produces: `pnpm tsx scripts/seed-dev-user.ts --email <e> --name <n> --profile-file <path> --keywords "react,python"`. Task 11 already upserts the user and profile; this task extends it to prompt in the terminal for the LLM keys (hidden input) and store them encrypted, with Groq as priority 1 and Gemini as priority 2 (the owner chose Groq as primary for its generous rate limits). It writes the user (with `onboarded_at = now()`, so collect and score include him), profile and encrypted key. Google and Telegram aren't needed yet.
 
-- [ ] **Step 1:** **Ask Mark** to run the script himself on the VM with his own key and the profile text from the `config` tab.
+- [ ] **Step 1:** **Ask Mark** to run the script himself from a local checkout against the prod `DATABASE_URL`, with his own keys and the profile text from the `config` tab.
 - [ ] **Step 2:** Run `pnpm --filter @jh/worker job score`. Expected: `runs.ok`, and `scored > 0`.
 - [ ] **Step 3:** Calibrate: compare 10 recent jobs with n8n's scores. Expected: strong vs not-strong agrees on ≥ 8/10. If not, adjust the prompt wording (not the weights), re-run, and commit `fix(core): tune scoring prompt`.
-- [ ] **Step 4:** Commit `chore: add dev user seed script`. Close PR **Phase 2**.
+- [ ] **Step 4:** Commit `feat: store llm keys in dev user seed script`. Close PR **Phase 2**.
 
 ---
 

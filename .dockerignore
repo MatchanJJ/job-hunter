@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+.git
+.github
+.superpowers
+.env*
+docs
+deploy
+apps/web
+coverage

@@ -1,0 +1,63 @@
+name: Deploy worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/worker/**'
+      - 'packages/core/**'
+      - 'packages/db/**'
+      - 'pnpm-lock.yaml'
+      - 'apps/worker/Dockerfile'
+      - 'deploy/**'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/migrate.yml
+    secrets:
+      DATABASE_URL_PROD: ${{ secrets.DATABASE_URL_PROD }}
+
+  deploy:
+    needs: migrate
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/worker/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/matchanjj/job-hunter-worker:${{ github.sha }}
+            ghcr.io/matchanjj/job-hunter-worker:latest
+      - name: Deploy to VM
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_SSH_KNOWN_HOSTS: ${{ secrets.VM_SSH_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id_deploy
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$VM_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          OPTS=(-i "$HOME/.ssh/id_deploy" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
+          scp "${OPTS[@]}" deploy/docker-compose.yml "$TARGET:/opt/job-hunter/docker-compose.yml"
+          ssh "${OPTS[@]}" "$TARGET" 'cd /opt/job-hunter && docker compose pull && docker compose up -d'

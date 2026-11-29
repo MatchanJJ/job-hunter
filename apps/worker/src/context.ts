@@ -1,0 +1,35 @@
+import { createLogger, createPoliteFetcher } from '@jh/core';
+import { createDb } from '@jh/db';
+import { CRAWL_LIMITS } from './crawlConfig';
+import { runCollect } from './jobs/collect';
+import { loadWorkerEnv } from './env';
+import { createNotifier } from './lib/notify';
+import { withLock } from './lib/withLock';
+import { withRun } from './lib/withRun';
+
+export function createContext() {
+  const env = loadWorkerEnv();
+  const log = createLogger({ level: env.LOG_LEVEL });
+  const db = createDb(env.DATABASE_URL);
+  // shortcut: no Telegram bot until Task 19; replace with bot.api.sendMessage
+  const notifier = createNotifier(
+    db,
+    async (chatId, text) => log.info({ chatId, text }, 'telegram stub'),
+    () => new Date(),
+    log,
+  );
+  const fetcher = createPoliteFetcher({
+    ...CRAWL_LIMITS,
+    userAgent: env.CRAWL_USER_AGENT,
+  });
+  const collect = async () => {
+    const r = await withLock(db, 'daily', () =>
+      withRun(db, notifier, log, 'collect', (stats) =>
+        runCollect({ db, fetcher, notifier, log, stats }),
+      ),
+    );
+    if (r === 'locked') log.warn('collect skipped: lock held');
+    return r;
+  };
+  return { db, log, jobs: { collect } };
+}

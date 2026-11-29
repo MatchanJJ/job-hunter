@@ -2,3 +2,4 @@ docs
 pnpm-lock.yaml
 .superpowers
 packages/db/migrations
+packages/core/test/fixtures

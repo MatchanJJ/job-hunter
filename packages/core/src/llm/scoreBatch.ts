@@ -56,13 +56,14 @@ function extractText(provider: Provider, data: unknown): unknown {
     : d?.candidates?.[0]?.content?.parts?.[0]?.text;
 }
 
-export async function scoreBatch(
+/** One JSON-mode request; returns the parsed JSON object the model produced. */
+export async function callLlmJson(
   provider: Provider,
   apiKey: string,
   model: string,
   prompt: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<unknown[]> {
+): Promise<unknown> {
   const req = request(provider, apiKey, model, prompt);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), LLM_TIMEOUT_MS);
@@ -96,7 +97,22 @@ export async function scoreBatch(
   try {
     const content = extractText(provider, JSON.parse(text));
     if (typeof content !== 'string') throw new Error('no content');
-    return ScoreResponse.parse(JSON.parse(content)).results;
+    return JSON.parse(content);
+  } catch {
+    throw new LlmError('bad_output', `${provider} returned unusable output`);
+  }
+}
+
+export async function scoreBatch(
+  provider: Provider,
+  apiKey: string,
+  model: string,
+  prompt: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<unknown[]> {
+  const json = await callLlmJson(provider, apiKey, model, prompt, fetchImpl);
+  try {
+    return ScoreResponse.parse(json).results;
   } catch {
     throw new LlmError('bad_output', `${provider} returned unusable output`);
   }

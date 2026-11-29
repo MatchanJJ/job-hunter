@@ -5,6 +5,7 @@ import {
   scoreBatch,
 } from '@jh/core';
 import { createDb } from '@jh/db';
+import { createBot } from './bot/createBot';
 import { CRAWL_LIMITS } from './crawlConfig';
 import { runCollect } from './jobs/collect';
 import { runDaily } from './jobs/daily';
@@ -19,10 +20,16 @@ export function createContext() {
   const env = loadWorkerEnv();
   const log = createLogger({ level: env.LOG_LEVEL });
   const db = createDb(env.DATABASE_URL);
-  // shortcut: no Telegram bot until Task 19; replace with bot.api.sendMessage
+  const bot = createBot(env.TELEGRAM_BOT_TOKEN, {
+    db,
+    log,
+    appUrl: env.APP_URL,
+  });
   const notifier = createNotifier(
     db,
-    async (chatId, text) => log.info({ chatId, text }, 'telegram stub'),
+    async (chatId, text) => {
+      await bot.api.sendMessage(chatId, text, { parse_mode: 'HTML' });
+    },
     () => new Date(),
     log,
   );
@@ -63,6 +70,7 @@ export function createContext() {
   return {
     db,
     log,
+    bot,
     jobs: {
       collect: locked(stage.collect),
       expire: locked(stage.expire),

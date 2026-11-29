@@ -13,9 +13,12 @@
     "build": "node build.mjs"
   },
   "dependencies": {
+    "@grammyjs/auto-retry": "^2.0.2",
+    "@grammyjs/transformer-throttler": "^1.2.1",
     "@jh/core": "workspace:*",
     "@jh/db": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "grammy": "^1.48.0",
     "node-cron": "^4.6.0",
     "zod": "^4.6.7"
   },

@@ -1,4 +1,4 @@
-import type { Logger } from '@jh/core';
+import { escapeHtml, type Logger } from '@jh/core';
 import { finishRun, startRun, type Db } from '@jh/db';
 import type { Notifier } from './notify';
 
@@ -29,7 +29,7 @@ export async function withRun<T>(
         'finishRun failed',
       );
     }
-    await notifier.notifyAdmins(`🚨 ${stage} failed: ${msg}`);
+    await notifier.notifyAdmins(`🚨 ${stage} failed: ${escapeHtml(msg)}`);
     throw e;
   }
 }

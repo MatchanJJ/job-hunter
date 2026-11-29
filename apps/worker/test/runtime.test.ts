@@ -90,6 +90,19 @@ describe('withRun failure path', () => {
     await db.$client.query('ALTER TABLE runs_x RENAME TO runs');
   });
 
+  it('escapes the error message in the admin alert', async () => {
+    const db = await freshDb();
+    const notifyAdmins = vi.fn(async () => {});
+    await expect(
+      withRun(db, { notifyAdmins }, log, 'score', async () => {
+        throw new Error('bad <b> & "x"');
+      }),
+    ).rejects.toThrow();
+    expect(notifyAdmins).toHaveBeenCalledWith(
+      '🚨 score failed: bad &lt;b&gt; &amp; &quot;x&quot;',
+    );
+  });
+
   it('records partial stats on failure', async () => {
     const db = await freshDb();
     await expect(

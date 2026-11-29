@@ -19,7 +19,7 @@ function ranked(perUser: string[][]): string[] {
   for (const kws of perUser)
     for (const k of kws) counts.set(k, (counts.get(k) ?? 0) + 1);
   return [...counts.keys()].sort(
-    (x, y) => counts.get(y)! - counts.get(x)! || x.localeCompare(y),
+    (x, y) => counts.get(y)! - counts.get(x)! || (x < y ? -1 : x > y ? 1 : 0),
   );
 }
 

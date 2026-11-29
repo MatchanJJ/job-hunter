@@ -55,9 +55,9 @@ export async function saveJobDetail(
     .update(jobs)
     .set({
       title: d.title,
-      employmentType: d.employmentType,
-      salary: d.salary,
-      hoursPerWeek: d.hoursPerWeek,
+      employmentType: d.employmentType || null,
+      salary: d.salary || null,
+      hoursPerWeek: d.hoursPerWeek || null,
       description: d.description,
       pageText: d.pageText,
       detailStatus: 'done',

@@ -71,6 +71,9 @@ describe('job queries', () => {
       description: '',
       pageText: '',
     });
+    expect(
+      (await db.select().from(jobs).where(eq(jobs.id, 'ojph_4')))[0],
+    ).toMatchObject({ employmentType: null, salary: null, hoursPerWeek: null });
     const batch = await nextDetailBatch(db, 2);
     expect(batch.map((b) => b.id)).toEqual(['ojph_3', 'ojph_1']);
     expect(batch[0]).toEqual({ id: 'ojph_3', url: hit(3).url, title: 'Job 3' });

@@ -75,8 +75,22 @@ describe('job queries', () => {
       (await db.select().from(jobs).where(eq(jobs.id, 'ojph_4')))[0],
     ).toMatchObject({ employmentType: null, salary: null, hoursPerWeek: null });
     const batch = await nextDetailBatch(db, 2);
-    expect(batch.map((b) => b.id)).toEqual(['ojph_3', 'ojph_1']);
-    expect(batch[0]).toEqual({ id: 'ojph_3', url: hit(3).url, title: 'Job 3' });
+    expect(batch.map((b) => b.id)).toEqual(['ojph_2', 'ojph_1']);
+    expect(batch[0]).toEqual({ id: 'ojph_2', url: hit(2).url, title: 'Job 2' });
+  });
+
+  it('nextDetailBatch skips pending jobs older than 10 days', async () => {
+    const db = await freshDb();
+    await upsertSearchHits(db, [hit(1), hit(2)], 'k');
+    await db.execute(
+      sql`update jobs set found_at = now() - interval '11 days' where id = 'ojph_1'`,
+    );
+    await db.execute(
+      sql`update jobs set found_at = now() - interval '9 days' where id = 'ojph_2'`,
+    );
+    expect((await nextDetailBatch(db, 10)).map((b) => b.id)).toEqual([
+      'ojph_2',
+    ]);
   });
 
   it('fourth failure marks failed', async () => {

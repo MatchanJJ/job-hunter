@@ -1,5 +1,5 @@
 import type { JobDetail, SearchHit } from '@jh/core';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { jobs, runs } from '../schema';
 
@@ -38,12 +38,20 @@ export async function nextDetailBatch(
   db: Db,
   limit: number,
 ): Promise<{ id: string; url: string; title: string }[]> {
-  return db
-    .select({ id: jobs.id, url: jobs.url, title: jobs.title })
-    .from(jobs)
-    .where(eq(jobs.detailStatus, 'pending'))
-    .orderBy(asc(jobs.foundAt), asc(jobs.id))
-    .limit(limit);
+  return (
+    db
+      .select({ id: jobs.id, url: jobs.url, title: jobs.title })
+      .from(jobs)
+      // 10 days matches the scoring/expiry window (TRD �7.3, FR-13), so detail fetches on older jobs are wasted.
+      .where(
+        and(
+          eq(jobs.detailStatus, 'pending'),
+          sql`${jobs.foundAt} > now() - interval '10 days'`,
+        ),
+      )
+      .orderBy(desc(jobs.foundAt), desc(jobs.id))
+      .limit(limit)
+  );
 }
 
 export async function saveJobDetail(

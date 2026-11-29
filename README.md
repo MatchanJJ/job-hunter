@@ -1,6 +1,6 @@
 # job-hunter
 
-A multi-user job-alert system: it crawls job sources, matches postings against each user's saved searches and sends alerts (Telegram). Built as a pnpm TypeScript monorepo.
+An invite-only, multi-user rewrite of an n8n job-alert pipeline. One shared daily crawl of OnlineJobs.ph feeds per-user scoring: an LLM scores each user's jobs against their profile with their own Groq/Gemini key, alerts with Applied/Save/Skip buttons go out through one shared Telegram bot, and results sync to a Google Sheet in each user's Drive. Built as a pnpm TypeScript monorepo.
 
 ## Layout
 

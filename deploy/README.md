@@ -52,7 +52,7 @@ free -h
 
 ## 4. Migrate prod
 
-Actions tab, **Migrate**, Run workflow (the first migration merged before this workflow existed). Later migrations run on push to `main`.
+Actions tab, **Migrate**, Run workflow (the first migration merged before this workflow existed). Later migrations run on push to `main`, and every worker deploy runs migrations first.
 
 ## 5. Seed your user
 
@@ -76,7 +76,7 @@ docker compose ps
 docker compose exec worker node dist/cli.js collect
 ```
 
-Check the latest `runs` row in Neon (SQL editor): `select * from runs order by started_at desc limit 1;` Expect `ok = true` and `jobs_found > 0`. n8n keeps running alongside.
+Check the latest `runs` row in Neon (SQL editor): `select ok, stats->>'jobsFound' as jobs_found, stats from runs where stage = 'collect' order by started_at desc limit 1;` Expect `ok = true` and a non-zero `jobs_found`. n8n keeps running alongside.
 
 ## 7. 3-day comparison with n8n
 

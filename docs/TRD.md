@@ -255,7 +255,7 @@ Any message from a chat with no link gets the invite-only reply. Linked users' o
 - **Worker image:** multi-stage Dockerfile, `node:22-slim`, the worker is bundled with esbuild into `dist/index.js` and `dist/cli.js` (workspace packages export TS source, so no `pnpm deploy`), non-root user.
 - **VM:** `/opt/job-hunter/docker-compose.yml` with the `worker` service (`restart: unless-stopped`, `mem_limit: 384m`, `env_file: .env`, json-file logs capped at 10 MB × 3). n8n keeps running next to it until cutover.
 - **CI (`ci.yml`, every PR):** pnpm install, lint, typecheck, vitest (Postgres 16 service), `drizzle-kit check`, `next build`.
-- **Migrate (`migrate.yml`, on push to main when `packages/db/migrations/**` changes, and `workflow_dispatch`):** `drizzle-kit migrate` against prod `DATABASE_URL`.
+- **Migrate (`migrate.yml`, on push to main when `packages/db/migrations/**` changes, and `workflow_dispatch`):** `drizzle-kit migrate` against prod `DATABASE_URL`. The deploy workflow calls it first, so a new image never starts against an old schema.
 - **Deploy worker (`deploy-worker.yml`, on push to main touching worker, core or db):** build and push `ghcr.io/matchanjj/job-hunter-worker:{sha,latest}`, then SSH to the VM and run `docker compose pull && docker compose up -d`.
 - **Web:** Vercel project with root `apps/web`, production branch `main`, preview deploys on PRs pointing at a Neon dev branch.
 - **Secrets needed from Mark** (he sets them himself; the builder never handles his secrets): Neon URLs, `ENCRYPTION_KEYS`, Google OAuth client, `SESSION_SECRET`, new bot token, VM SSH key, host, user and `VM_SSH_KNOWN_HOSTS` for Actions, GHCR pull credentials on the VM.

@@ -8,3 +8,4 @@ export {
 } from './crypto/secretbox';
 export { loadEnv } from './env';
 export { createLogger, type Logger } from './log';
+export { DEFAULT_MODELS } from './llm/models';

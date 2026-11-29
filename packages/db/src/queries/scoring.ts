@@ -26,6 +26,11 @@ export type JobRow = {
   foundAt: Date;
 };
 
+export type CandidateRow = Pick<
+  JobRow,
+  'id' | 'title' | 'skills' | 'description' | 'keywordsHit'
+>;
+
 const jobRow = {
   id: jobs.id,
   title: jobs.title,
@@ -41,9 +46,16 @@ export async function candidateJobs(
   db: Db,
   userId: string,
   sinceDays: number,
-): Promise<JobRow[]> {
+): Promise<CandidateRow[]> {
+  // No pageText here: prefilter doesn't need it and it is large.
   return db
-    .select(jobRow)
+    .select({
+      id: jobs.id,
+      title: jobs.title,
+      skills: jobs.skills,
+      description: jobs.description,
+      keywordsHit: jobs.keywordsHit,
+    })
     .from(jobs)
     .where(
       and(
@@ -89,6 +101,7 @@ export async function pickPending(
         eq(userJobs.userId, userId),
         eq(userJobs.status, 'pending'),
         lt(userJobs.scoreAttempts, 3),
+        sql`${jobs.foundAt} >= now() - interval '10 days'`,
       ),
     )
     .orderBy(desc(jobs.foundAt), desc(jobs.id))

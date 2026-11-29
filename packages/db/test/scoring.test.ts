@@ -154,6 +154,20 @@ describe('scoring queries', () => {
     ]);
   });
 
+  it('pickPending skips jobs found more than 10 days ago and still returns pageText', async () => {
+    const db = await freshDb();
+    const uid = await seedUser(db);
+    await seedJobs(db, [
+      { id: 'fresh' },
+      { id: 'stale', foundAt: new Date(Date.now() - 11 * 86_400_000) },
+    ]);
+    await db.update(jobs).set({ pageText: 'body' }).where(eq(jobs.id, 'fresh'));
+    await insertMatches(db, uid, ['fresh', 'stale']);
+    const rows = await pickPending(db, uid, 10);
+    expect(rows.map((j) => j.id)).toEqual(['fresh']);
+    expect(rows[0]!.pageText).toBe('body');
+  });
+
   it('insertMatches counts and is idempotent; candidateJobs skips matched, old and undetailed', async () => {
     const db = await freshDb();
     const uid = await seedUser(db);
@@ -167,6 +181,9 @@ describe('scoring queries', () => {
       'a',
       'b',
     ]);
+    expect(await candidateJobs(db, uid, 10)).toSatisfy((rows: object[]) =>
+      rows.every((r) => !('pageText' in r)),
+    );
     expect(await insertMatches(db, uid, [])).toBe(0);
     expect(await insertMatches(db, uid, ['a'])).toBe(1);
     expect(await insertMatches(db, uid, ['a', 'b'])).toBe(1);

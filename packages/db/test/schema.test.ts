@@ -106,12 +106,20 @@ describe('schema', () => {
 describe('updated_at', () => {
   it('advances on a drizzle update', async () => {
     const db = await freshDb();
-    const u = await addUser(db);
+    const [u] = await db
+      .insert(users)
+      .values({
+        googleSub: 'sub-1',
+        email: 'a@example.com',
+        name: 'A',
+        updatedAt: sql`now() - interval '1 minute'`,
+      })
+      .returning();
     const [after] = await db
       .update(users)
       .set({ name: 'B' })
-      .where(eq(users.id, u.id))
+      .where(eq(users.id, u!.id))
       .returning();
-    expect(after!.updatedAt.getTime()).toBeGreaterThan(u.updatedAt.getTime());
+    expect(after!.updatedAt.getTime()).toBeGreaterThan(u!.updatedAt.getTime());
   });
 });

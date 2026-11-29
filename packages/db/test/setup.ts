@@ -17,15 +17,27 @@ export async function freshDb(): Promise<Db> {
   );
   const name = `jh_test_${randomBytes(6).toString('hex')}`;
   const admin = new pg.Client({ connectionString: base.toString() });
-  await admin.connect();
-  await admin.query(`CREATE DATABASE ${name}`);
+  const dropAll = async (db?: Db) => {
+    try {
+      await db?.$client.end();
+    } finally {
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      } finally {
+        await admin.end();
+      }
+    }
+  };
+  try {
+    await admin.connect();
+    await admin.query(`CREATE DATABASE ${name}`);
+  } catch (e) {
+    await admin.end().catch(() => undefined);
+    throw e;
+  }
   base.pathname = `/${name}`;
   const db = createDb(base.toString());
-  onTestFinished(async () => {
-    await db.$client.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await admin.end();
-  });
+  onTestFinished(() => dropAll(db));
   await migrate(db, { migrationsFolder });
   return db;
 }

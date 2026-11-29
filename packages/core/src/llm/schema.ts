@@ -1,16 +1,41 @@
 import { z } from 'zod';
 
-export const ScoreEntry = z.object({
-  job_id: z.string(),
-  score: z.number().int().min(0).max(100),
-  fit: z.enum(['strong', 'possible', 'weak']),
-  reasons: z.string(),
-  red_flags: z.string().default(''),
-  employment_type: z.string().optional(),
-  salary: z.string().optional(),
-  hours_per_week: z.string().optional(),
-  skills: z.array(z.string()).optional(),
-});
+// Lenient on harmless model variants (null, numbers as strings, comma-joined skills).
+const nullToUndef = (v: unknown): unknown => (v === null ? undefined : v);
+const text = z.preprocess(
+  (v) => (typeof v === 'number' ? String(v) : nullToUndef(v)),
+  z.string().optional(),
+);
+
+export const ScoreEntry = z
+  .object({
+    job_id: z.string(),
+    score: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v),
+      z.number().int().min(0).max(100),
+    ),
+    reasons: z.string(),
+    red_flags: z.preprocess((v) => v ?? '', z.string()),
+    employment_type: text,
+    salary: text,
+    hours_per_week: text,
+    skills: z.preprocess(
+      (v) =>
+        typeof v === 'string'
+          ? v
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean)
+          : nullToUndef(v),
+      z.array(z.string()).optional(),
+    ),
+  })
+  // TRD 7.3 thresholds; the model's own fit is ignored so it can't contradict the score.
+  .transform((e) => ({
+    ...e,
+    fit: (e.score >= 75 ? 'strong' : e.score >= 50 ? 'possible' : 'weak') as
+      'strong' | 'possible' | 'weak',
+  }));
 export type ScoreEntry = z.infer<typeof ScoreEntry>;
 
 // Entries stay unknown so one bad entry doesn't fail the batch.

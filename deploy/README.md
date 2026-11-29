@@ -132,9 +132,11 @@ Scoring decrypts each user's stored API keys with one master keyring, `ENCRYPTIO
    ```powershell
    $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
    $env:ENCRYPTION_KEYS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'ENCRYPTION_KEYS JSON' -AsSecureString)))
-   pnpm tsx scripts/seed-dev-user.ts --email <your-email> --name "<your-name>" --profile-file "$HOME\Documents\jh-profile.txt" --keywords "react,next.js,python,typescript,flutter" --exclude-terms "sales,cold calling,appointment setter,telemarketing,customer service,customer support,call center,graphic designer,video editor,photo editor,illustrator,voice actor,voice over"
+   pnpm tsx scripts/seed-dev-user.ts --email <your-email> --name "<your-name>" --profile-file "$HOME\Documents\jh-profile.txt" --keywords "react,next.js,python,typescript,flutter" --exclude-terms "sales representative,sales agent,sales associate,sales executive,inside sales,cold call,appointment setter,telemarket,customer service,customer support,customer care,call center,call centre,graphic designer,video editor,photo editor,illustrator,voice actor,voice over,voiceover"
    Remove-Item Env:DATABASE_URL, Env:ENCRYPTION_KEYS
    ```
+
+   Exclude terms match anywhere in the job title (20 at most). Stems like `cold call` and `telemarket` catch every form. Bare `sales` is left out on purpose because it would also hide "Salesforce Developer" titles.
 
    The script asks for the Groq key (priority 1), then the Gemini key (priority 2). Paste each and press Enter; nothing echoes. Each key gets a free test call before it's stored. Expected output:
 
@@ -144,7 +146,7 @@ Scoring decrypts each user's stored API keys with one master keyring, `ENCRYPTIO
    gemini key ****<last4> stored (priority 2)
    ```
 
-5. Score once by hand on the VM, then check the run:
+5. Score once by hand on the VM, outside 07:30–08:30 PHT (a manual run holds the daily lock for several minutes and would make the 08:00 run skip), then check the run:
 
    ```bash
    cd /opt/job-hunter && docker compose exec worker node dist/cli.js score

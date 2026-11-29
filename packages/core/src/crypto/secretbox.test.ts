@@ -85,6 +85,7 @@ describe('secretbox', () => {
     expect(() => parseKeyring('nope')).toThrow();
     expect(() => parseKeyring('{}')).toThrow();
     expect(() => parseKeyring(`{"0":"${k}"}`)).toThrow();
+    expect(() => parseKeyring(`{"32768":"${k}"}`)).toThrow();
     expect(() => parseKeyring(`{"abc":"${k}"}`)).toThrow();
     try {
       parseKeyring(`{"1":"${randomBytes(16).toString('base64')}"}`);

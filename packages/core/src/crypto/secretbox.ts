@@ -28,8 +28,8 @@ export function parseKeyring(json: string): Map<number, Buffer> {
   }
   const ring = new Map<number, Buffer>();
   for (const [version, value] of Object.entries(raw)) {
-    if (!/^[1-9]\d*$/.test(version)) {
-      throw new Error('ENCRYPTION_KEYS versions must be positive integers');
+    if (!/^[1-9]\d*$/.test(version) || Number(version) > 32767) {
+      throw new Error('ENCRYPTION_KEYS versions must be integers 1 to 32767');
     }
     const key =
       typeof value === 'string' && B64.test(value)

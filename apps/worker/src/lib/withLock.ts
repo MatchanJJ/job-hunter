@@ -9,6 +9,11 @@ export async function withLock<T>(
   // Session locks belong to one connection, so lock and unlock on the same dedicated client.
   const client = await db.$client.connect();
   let destroy: Error | undefined;
+  // pg-pool drops its idle error listener on checkout; without this an error is an uncaughtException.
+  const onError = (e: Error) => {
+    destroy ??= e;
+  };
+  client.on('error', onError);
   try {
     const { rows } = await client.query<{ ok: boolean }>(
       'SELECT pg_try_advisory_lock(hashtext($1)) AS ok',
@@ -26,6 +31,7 @@ export async function withLock<T>(
       }
     }
   } finally {
+    client.removeListener('error', onError);
     client.release(destroy);
   }
 }

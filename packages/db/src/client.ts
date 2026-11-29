@@ -10,7 +10,12 @@ export function createDb(
   url: string,
   opts: { onError?: (err: Error) => void } = {},
 ) {
-  const pool = new pg.Pool({ connectionString: url });
+  const pool = new pg.Pool({
+    connectionString: url,
+    // Must stay under the cloud's ~4-minute idle-connection drop.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 60_000,
+  });
   // Without a listener an idle-client error would crash the process.
   pool.on('error', opts.onError ?? reportError);
   return drizzle(pool, { schema });

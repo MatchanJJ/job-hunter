@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { freshDb } from '@jh/db/test';
 import { notices, runs, telegramLinks, users } from '@jh/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -111,6 +112,35 @@ describe('notify', () => {
   });
 });
 
+describe('withLock client error', () => {
+  it('absorbs an error emitted mid-fn and destroys the client', async () => {
+    const ee = new EventEmitter();
+    const release = vi.fn();
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ ok: true }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const client = Object.assign(ee, { query, release });
+    const db = { $client: { connect: async () => client } };
+    const uncaught = vi.fn();
+    process.on('uncaughtException', uncaught);
+    try {
+      const out = await withLock(db as never, 'daily', async () => {
+        client.emit('error', new Error('conn reset'));
+        return 'ran';
+      });
+      expect(out).toBe('ran');
+    } finally {
+      process.off('uncaughtException', uncaught);
+    }
+    expect(uncaught).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'conn reset' }),
+    );
+    expect(ee.listenerCount('error')).toBe(0);
+  });
+});
+
 describe('withLock unlock failure', () => {
   it('destroys the client and keeps the fn result', async () => {
     const release = vi.fn();
@@ -118,7 +148,16 @@ describe('withLock unlock failure', () => {
       .fn()
       .mockResolvedValueOnce({ rows: [{ ok: true }] })
       .mockRejectedValueOnce(new Error('conn dead'));
-    const db = { $client: { connect: async () => ({ query, release }) } };
+    const db = {
+      $client: {
+        connect: async () => ({
+          query,
+          release,
+          on: () => undefined,
+          removeListener: () => undefined,
+        }),
+      },
+    };
     const out = await withLock(db as never, 'daily', async () => 'ran');
     expect(out).toBe('ran');
     expect(release).toHaveBeenCalledWith(

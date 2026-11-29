@@ -8,3 +8,4 @@ export * from './queries/scoring';
 export * from './queries/keys';
 export * from './queries/profiles';
 export * from './queries/telegram';
+export * from './queries/alerts';

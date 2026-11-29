@@ -44,7 +44,63 @@ describe('createLogger', () => {
       'hi',
     );
     const out = output();
+    expect(out).toContain('[Redacted]');
     for (const s of ['nested_k', 'at_1', 'tok_1', 'key_1', 'goog_1'])
       expect(out).not.toContain(s);
+  });
+
+  it('redacts nested headers, snake_case OAuth fields and capitalised Authorization', () => {
+    const { destination, output } = capture();
+    createLogger({ destination }).info(
+      {
+        req: {
+          headers: {
+            authorization: 'Bearer s_nested',
+            'x-goog-api-key': 's_goog',
+          },
+        },
+        headers: { Authorization: 'Bearer s_cap' },
+        res: { headers: { Authorization: 'Bearer s_cap2' } },
+        refresh_token: 's_rt',
+        access_token: 's_at',
+        client_secret: 's_cs',
+        oauth: {
+          refresh_token: 's_rt2',
+          access_token: 's_at2',
+          client_secret: 's_cs2',
+        },
+      },
+      'hi',
+    );
+    const out = output();
+    expect(out).toContain('[Redacted]');
+    for (const s of [
+      's_nested',
+      's_goog',
+      's_cap',
+      's_cap2',
+      's_rt',
+      's_at',
+      's_cs',
+      's_rt2',
+      's_at2',
+      's_cs2',
+    ])
+      expect(out).not.toContain(s);
+  });
+
+  it('serializes errors without library config or headers', () => {
+    const { destination, output } = capture();
+    const err = Object.assign(new Error('boom happened'), {
+      code: 'E_X',
+      status: 401,
+      config: { headers: { Authorization: 'Bearer s_err' } },
+    });
+    createLogger({ destination }).error({ err }, 'failed');
+    const out = output();
+    expect(out).toContain('boom happened');
+    expect(out).toContain('E_X');
+    expect(out).not.toContain('s_err');
+    expect(out).not.toContain('config');
   });
 });

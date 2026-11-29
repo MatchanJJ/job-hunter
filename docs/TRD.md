@@ -162,7 +162,7 @@ Server Action `createUserSheet()`: refresh the access token, call `spreadsheets.
    - `runIndex` = the number of completed `collect` runs.
 2. For each keyword, fetch `https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=<encoded>` (one page per keyword, as today) through `PoliteFetcher` (≥ 5,000 ms between requests across the whole process, 30 s timeout, 3 tries with 10 s backoff, `CRAWL_USER_AGENT`, no cookies).
 3. `parseSearchPage(html): { id: string; slug: string; url: string; title: string }[]` is ported from the n8n regex (`/\/jobseekers\/job\/([A-Za-z0-9-]*?)-?(\d{5,})(?=["'?#])/g`). Insert unseen jobs with `detail_status='pending'` and append the keyword to `keywords_hit` for every job found.
-4. Fetch details: `detail_status='pending'` ordered by `found_at`, limit 150, through the same fetcher. `parseJobPage(html)` returns `{ title, employmentType, salary, hoursPerWeek, description (≤1500 chars), pageText (≤6000 chars) }` (ported from n8n's `toText` + `grab`). Success → `done`. A fourth failed attempt → `failed`.
+4. Fetch details: `detail_status='pending'` found in the last 10 days, newest first (`found_at DESC`), limit 150 (Mark's decision: fresh jobs are worth more and anything older can't be scored), through the same fetcher. `parseJobPage(html)` returns `{ title, employmentType, salary, hoursPerWeek, description (≤1500 chars), pageText (≤6000 chars) }` (ported from n8n's `toText` + `grab`). Success → `done`. A fourth failed attempt → `failed`.
 5. Stats: `{ keywords, searchPages, jobsFound, newJobs, detailsFetched, detailsPending }`. If `jobsFound === 0` and `keywords > 0`, send the admin alert "possible block or layout change" and **don't** touch existing data.
 
 ### 7.3 Score (FR-11–FR-14)

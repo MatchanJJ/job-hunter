@@ -44,6 +44,12 @@ const pgCode = (e: unknown): unknown =>
   (e as { code?: unknown })?.code ??
   (e as { cause?: { code?: unknown } })?.cause?.code;
 
+// DrizzleQueryError messages embed SQL params (ids, LLM text), so never log the error itself.
+const safeErr = (e: unknown) => ({
+  code: pgCode(e),
+  type: e instanceof Error ? e.name : typeof e,
+});
+
 export async function runScore(
   deps: ScoreDeps,
 ): Promise<{ users: number; scored: number; failed: number }> {
@@ -165,7 +171,7 @@ export async function runScore(
       } catch (err) {
         // No user data in logs; a deleted user (FK violation) is expected, anything else is not.
         if (pgCode(err) === '23503') log.warn('user deleted mid-run, skipped');
-        else log.error({ err }, 'scoring failed for one user');
+        else log.error(safeErr(err), 'scoring failed for one user');
       }
     }
   };

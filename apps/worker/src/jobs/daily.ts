@@ -13,7 +13,10 @@ export async function runDaily(
       await stages[name]();
       out[name] = 'ok';
     } catch (err) {
-      log.error({ err, stage: name }, 'daily stage failed, continuing');
+      log.error(
+        { type: err instanceof Error ? err.name : typeof err, stage: name },
+        'daily stage failed, continuing',
+      );
       out[name] = 'failed';
     }
   }

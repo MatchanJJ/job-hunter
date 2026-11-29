@@ -42,6 +42,18 @@ describe('seedUser', () => {
     });
   });
 
+  it('treats a different casing of the email as the same user', async () => {
+    const db = await freshDb();
+    await seedUser(db, base);
+    await seedUser(db, { ...base, email: '  A@Example.COM ' });
+    const us = await db.select().from(users);
+    expect(us).toHaveLength(1);
+    expect(us[0]).toMatchObject({
+      googleSub: 'seed:a@example.com',
+      email: 'a@example.com',
+    });
+  });
+
   it('rejects 6 keywords', async () => {
     const db = await freshDb();
     await expect(

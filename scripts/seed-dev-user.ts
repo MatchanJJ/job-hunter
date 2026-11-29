@@ -9,6 +9,7 @@ export async function seedUser(
   db: Db,
   i: { email: string; name: string; profileText: string; keywords: string[] },
 ): Promise<{ userId: string; keywords: number }> {
+  const email = i.email.trim().toLowerCase();
   const keywords = [...new Set(i.keywords.map(normalizeKeyword))].filter(
     Boolean,
   );
@@ -19,8 +20,8 @@ export async function seedUser(
   const [u] = await db
     .insert(users)
     .values({
-      googleSub: `seed:${i.email}`, // real Google sub unknown yet (R22)
-      email: i.email,
+      googleSub: `seed:${email}`, // real Google sub unknown yet (R22)
+      email,
       name: i.name,
       status: 'active',
       onboardedAt: new Date(),

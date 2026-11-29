@@ -1,0 +1,389 @@
+import { randomBytes } from 'node:crypto';
+import { createLogger, encryptSecret, LlmError, parseKeyring } from '@jh/core';
+import {
+  jobs,
+  llmKeys,
+  profiles,
+  telegramLinks,
+  userJobs,
+  users,
+  type Db,
+} from '@jh/db';
+import { freshDb } from '@jh/db/test';
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it, vi } from 'vitest';
+import { runDaily } from '../src/jobs/daily';
+import { runExpire } from '../src/jobs/expire';
+import { runScore } from '../src/jobs/score';
+import { createNotifier } from '../src/lib/notify';
+
+const log = createLogger({ level: 'silent' });
+const ring = () =>
+  parseKeyring(JSON.stringify({ 1: randomBytes(32).toString('base64') }));
+const keyring = ring();
+
+type KeySeed = {
+  provider: 'groq' | 'gemini';
+  plain: string;
+  ring?: Map<number, Buffer>;
+};
+
+async function seedJobs(db: Db, n: number) {
+  await db.insert(jobs).values(
+    Array.from({ length: n }, (_, i) => ({
+      id: `j${String(i).padStart(3, '0')}`,
+      url: `https://x.test/${i}`,
+      title: `React dev ${i}`,
+      pageText: 'page',
+      detailStatus: 'done' as const,
+      foundAt: new Date(Date.now() - i * 1000),
+    })),
+  );
+}
+
+async function seedUser(db: Db, n: number, keys: KeySeed[], chat = false) {
+  const [u] = await db
+    .insert(users)
+    .values({
+      googleSub: `g${n}`,
+      email: `u${n}@x.test`,
+      name: `U${n}`,
+      onboardedAt: new Date(),
+    })
+    .returning({ id: users.id });
+  const id = u!.id;
+  await db
+    .insert(profiles)
+    .values({ userId: id, profileText: 'p'.repeat(30), keywords: ['react'] });
+  for (const [i, k] of keys.entries()) {
+    const enc = encryptSecret(k.plain, k.ring ?? keyring);
+    await db.insert(llmKeys).values({
+      userId: id,
+      provider: k.provider,
+      priority: i + 1,
+      keyEnc: enc.ciphertext,
+      keyVersion: enc.keyVersion,
+      last4: k.plain.slice(-4),
+      model: 'm',
+    });
+  }
+  if (chat)
+    await db
+      .insert(telegramLinks)
+      .values({ userId: id, chatId: 100 + n, tgUserId: 200 + n });
+  return id;
+}
+
+type Call = { apiKey: string; at: number; ids: string[] };
+function fakeLlm(
+  clock: { t: number },
+  handler?: (c: Call) => unknown[] | Promise<unknown[]>,
+) {
+  const calls: Call[] = [];
+  const scoreBatch = async (
+    _p: string,
+    apiKey: string,
+    _m: string,
+    prompt: string,
+  ) => {
+    const ids = [...prompt.matchAll(/^job_id: (\S+)$/gm)].map((m) => m[1]!);
+    const c = { apiKey, at: clock.t, ids };
+    calls.push(c);
+    return (
+      (await handler?.(c)) ??
+      ids.map((job_id) => ({ job_id, score: 80, fit: 'strong', reasons: 'ok' }))
+    );
+  };
+  return { calls, scoreBatch: scoreBatch as never };
+}
+
+function deps(
+  db: Db,
+  llm: { scoreBatch: never },
+  clock = { t: 1_000_000 },
+  extra = {},
+) {
+  return {
+    db,
+    keyring,
+    log,
+    llm,
+    notifier: {
+      notify: vi.fn(async () => true),
+      notifyAdmins: vi.fn(async () => {}),
+    },
+    now: () => clock.t,
+    sleep: async (ms: number) => {
+      clock.t += ms;
+    },
+    ...extra,
+  };
+}
+
+const statuses = async (db: Db, userId: string) =>
+  db.select().from(userJobs).where(eq(userJobs.userId, userId));
+const G = (plain: string): KeySeed => ({ provider: 'groq', plain });
+const M = (plain: string): KeySeed => ({ provider: 'gemini', plain });
+
+describe('runScore', () => {
+  it('batches of 6, cap 60', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 70);
+    const uid = await seedUser(db, 1, [G('key-a')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock);
+    const r = await runScore(deps(db, llm, clock));
+    expect(llm.calls).toHaveLength(10);
+    expect(llm.calls.map((c) => c.ids.length)).toEqual([
+      6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+    ]);
+    expect(r).toEqual({ users: 1, scored: 60, failed: 0 });
+    expect(
+      (await statuses(db, uid)).filter((x) => x.status === 'scored'),
+    ).toHaveLength(60);
+  });
+
+  it('fallback key used when primary rate-limited', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 3);
+    const uid = await seedUser(db, 1, [G('key-a'), M('key-b')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, (c) => {
+      if (c.apiKey === 'key-a') throw new LlmError('rate_limited', 'x');
+      return undefined as never;
+    });
+    const d = deps(db, llm, clock);
+    const r = await runScore(d);
+    expect(llm.calls.map((c) => c.apiKey)).toEqual(['key-a', 'key-b']);
+    expect(r.scored).toBe(3);
+    const [k] = await db
+      .select()
+      .from(llmKeys)
+      .where(and(eq(llmKeys.userId, uid), eq(llmKeys.priority, 1)));
+    expect(k!.status).toBe('rate_limited');
+    expect(d.notifier.notify).toHaveBeenCalledWith(
+      uid,
+      'llm_key',
+      'Your Groq key hit its daily limit. Unscored jobs will retry tomorrow.',
+    );
+  });
+
+  it('invalid key -> status invalid and one notice per day', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 3);
+    const uid = await seedUser(db, 1, [G('key-a')], true);
+    const send = vi.fn(async () => {});
+    const notifier = createNotifier(db, send, () => new Date(), log);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new LlmError('invalid', 'x');
+    });
+    const d = { ...deps(db, llm, clock), notifier, appUrl: undefined };
+    await runScore(d);
+    const [k] = await db.select().from(llmKeys).where(eq(llmKeys.userId, uid));
+    expect(k!.status).toBe('invalid');
+    await db
+      .update(llmKeys)
+      .set({ status: 'ok' })
+      .where(eq(llmKeys.userId, uid));
+    await runScore(d);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
+      101,
+      '⚠️ Your Groq key stopped working, so scoring is paused. Replace it.',
+    );
+  });
+
+  it('ignores foreign and invalid entries', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const uid = await seedUser(db, 1, [G('key-a')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => [
+      { job_id: 'j000', score: 90, fit: 'strong', reasons: 'ok' },
+      { job_id: 'j001', score: 'bad', fit: 'strong', reasons: 'ok' },
+      { job_id: 'foreign', score: 90, fit: 'strong', reasons: 'ok' },
+    ]);
+    const r = await runScore(deps(db, llm, clock));
+    const rows = Object.fromEntries(
+      (await statuses(db, uid)).map((x) => [x.jobId, x]),
+    );
+    expect(rows.j000).toMatchObject({
+      status: 'scored',
+      score: 90,
+      scoreAttempts: 0,
+    });
+    expect(rows.j001).toMatchObject({ status: 'pending', scoreAttempts: 1 });
+    expect(rows.foreign).toBeUndefined();
+    expect(r).toMatchObject({ scored: 1, failed: 1 });
+  });
+
+  it('all keys fail -> attempts +1 for whole batch', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 3);
+    const uid = await seedUser(db, 1, [G('key-a'), M('key-b')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new LlmError('bad_output', 'x');
+    });
+    const r = await runScore(deps(db, llm, clock));
+    expect(llm.calls).toHaveLength(2);
+    expect((await statuses(db, uid)).map((x) => x.scoreAttempts)).toEqual([
+      1, 1, 1,
+    ]);
+    expect(r).toMatchObject({ scored: 0, failed: 3 });
+    const keys = await db.select().from(llmKeys).where(eq(llmKeys.userId, uid));
+    expect(keys.every((k) => k.status === 'ok')).toBe(true);
+  });
+
+  it('dead key is skipped for later batches; unattempted batches stay untouched', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 12);
+    const uid = await seedUser(db, 1, [G('key-a')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new LlmError('rate_limited', 'x');
+    });
+    await runScore(deps(db, llm, clock));
+    expect(llm.calls).toHaveLength(1);
+    const attempts = (await statuses(db, uid))
+      .map((x) => x.scoreAttempts)
+      .sort();
+    expect(attempts).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
+  });
+
+  it('user deleted mid-run is skipped', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const a = await seedUser(db, 1, [G('key-a')]);
+    const b = await seedUser(db, 2, [G('key-b')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, async (c) => {
+      if (c.apiKey === 'key-a') await db.delete(users).where(eq(users.id, a));
+      return undefined as never;
+    });
+    const r = await runScore(deps(db, llm, clock, { concurrency: 1 }));
+    expect(r.users).toBe(2);
+    expect((await statuses(db, b)).every((x) => x.status === 'scored')).toBe(
+      true,
+    );
+  });
+
+  it('a failing user does not stop the others', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 1);
+    await seedUser(db, 1, [G('key-a')]);
+    const b = await seedUser(db, 2, [G('key-b')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, (c) => {
+      if (c.apiKey === 'key-a') throw new Error('boom');
+      return undefined as never;
+    });
+    const r = await runScore(deps(db, llm, clock, { concurrency: 1 }));
+    expect(r.scored).toBe(1);
+    expect((await statuses(db, b))[0]!.status).toBe('scored');
+  });
+
+  it('keeps 45 s between requests on the same key, not on fallback', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 12);
+    await seedUser(db, 1, [G('key-a'), M('key-b')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, (c) => {
+      clock.t += 1000; // request takes 1 s
+      if (c.apiKey === 'key-a' && c.ids[0] === 'j000')
+        throw new LlmError('network', 'x');
+      return undefined as never;
+    });
+    await runScore(deps(db, llm, clock));
+    // batch 1: key-a fails, key-b immediately; batch 2: key-a again.
+    const [a1, b1, a2, b2] = llm.calls;
+    expect([a1!.apiKey, b1!.apiKey, a2!.apiKey, b2?.apiKey]).toEqual([
+      'key-a',
+      'key-b',
+      'key-a',
+      undefined,
+    ]);
+    expect(b1!.at).toBe(a1!.at + 1000);
+    expect(a2!.at - (a1!.at + 1000)).toBeGreaterThanOrEqual(45_000);
+  });
+
+  it('runs at most `concurrency` users at once', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 1);
+    for (let i = 1; i <= 7; i++) await seedUser(db, i, [G(`key-${i}`)]);
+    let inFlight = 0;
+    let max = 0;
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, async () => {
+      max = Math.max(max, ++inFlight);
+      await new Promise((r) => setTimeout(r, 20));
+      inFlight--;
+      return undefined as never;
+    });
+    const r = await runScore(deps(db, llm, clock, { concurrency: 5 }));
+    expect(r.scored).toBe(7);
+    expect(max).toBe(5);
+  });
+
+  it('decrypt failure marks the key invalid and falls back', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const uid = await seedUser(db, 1, [
+      { ...G('key-a'), ring: ring() },
+      M('key-b'),
+    ]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock);
+    const d = deps(db, llm, clock);
+    const r = await runScore(d);
+    expect(llm.calls.map((c) => c.apiKey)).toEqual(['key-b']);
+    expect(r.scored).toBe(2);
+    const [k] = await db
+      .select()
+      .from(llmKeys)
+      .where(and(eq(llmKeys.userId, uid), eq(llmKeys.priority, 1)));
+    expect(k).toMatchObject({ status: 'invalid', lastError: 'decrypt_failed' });
+  });
+});
+
+describe('runExpire', () => {
+  it('expire marks rows older than 10 days', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const uid = await seedUser(db, 1, [G('key-a')]);
+    await db.insert(userJobs).values([
+      { userId: uid, jobId: 'j000' },
+      { userId: uid, jobId: 'j001' },
+    ]);
+    await db
+      .update(jobs)
+      .set({ foundAt: new Date(Date.now() - 11 * 86_400_000) })
+      .where(eq(jobs.id, 'j001'));
+    expect(await runExpire({ db, now: () => Date.now() })).toEqual({
+      expired: 1,
+    });
+  });
+});
+
+describe('runDaily', () => {
+  it('continues to score when collect throws', async () => {
+    const order: string[] = [];
+    const stage =
+      (n: string, fail = false) =>
+      async () => {
+        order.push(n);
+        if (fail) throw new Error('x');
+      };
+    const r = await runDaily(
+      {
+        expire: stage('expire'),
+        collect: stage('collect', true),
+        score: stage('score'),
+      },
+      log,
+    );
+    expect(order).toEqual(['expire', 'collect', 'score']);
+    expect(r).toEqual({ expire: 'ok', collect: 'failed', score: 'ok' });
+  });
+});

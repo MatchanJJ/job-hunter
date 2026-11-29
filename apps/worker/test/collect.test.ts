@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { createLogger } from '@jh/core';
-import { jobs, profiles, users, type Db } from '@jh/db';
+import { createLogger, FetchError } from '@jh/core';
+import { jobs, profiles, upsertSearchHits, users, type Db } from '@jh/db';
 import { freshDb } from '@jh/db/test';
 import { describe, expect, it, vi } from 'vitest';
 import { runCollect } from '../src/jobs/collect';
@@ -24,7 +24,7 @@ function setup(search: string) {
   return { urls, fetcher, notifier };
 }
 
-async function seed(db: Db) {
+async function seed(db: Db, keywords = ['react', 'node']) {
   const [u] = await db
     .insert(users)
     .values({
@@ -37,7 +37,7 @@ async function seed(db: Db) {
   await db.insert(profiles).values({
     userId: u!.id,
     profileText: 'x'.repeat(30),
-    keywords: ['react', 'node'],
+    keywords,
   });
 }
 
@@ -76,6 +76,18 @@ describe('runCollect', () => {
   it('zero results alerts admin and writes nothing', async () => {
     const db = await freshDb();
     await seed(db);
+    await upsertSearchHits(
+      db,
+      [
+        {
+          id: 'ojph_9',
+          url: 'https://www.onlinejobs.ph/jobseekers/job/9',
+          title: 'Old',
+        },
+      ],
+      'old',
+    );
+    const before = (await db.select().from(jobs))[0]!;
     const { fetcher, notifier, urls } = setup(fx('blocked.html'));
     const s = await runCollect({ db, fetcher, notifier, log });
     expect(s).toMatchObject({ keywords: 2, jobsFound: 0, newJobs: 0 });
@@ -83,7 +95,56 @@ describe('runCollect', () => {
     expect(notifier.notifyAdmins).toHaveBeenCalledWith(
       '🚨 Collect found 0 jobs across 2 keywords — possible block or layout change.',
     );
-    expect(await db.select().from(jobs)).toHaveLength(0);
+    const rows = await db.select().from(jobs);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      keywordsHit: before.keywordsHit,
+      detailAttempts: before.detailAttempts,
+      updatedAt: before.updatedAt,
+    });
     expect(urls.every((u) => u.includes('jobsearch'))).toBe(true);
+  });
+
+  it('429 on the 2nd keyword stops everything, keeps saved hits and fails', async () => {
+    const db = await freshDb();
+    await seed(db, ['a', 'b', 'c']);
+    const { notifier } = setup('');
+    const urls: string[] = [];
+    const fetcher = {
+      get: async (url: string) => {
+        urls.push(url);
+        if (urls.length === 2) throw new FetchError(url, 429);
+        return fx('search-react.html');
+      },
+    };
+    await expect(runCollect({ db, fetcher, notifier, log })).rejects.toThrow(
+      'OnlineJobs.ph returned 429 — collect stopped early',
+    );
+    expect(urls).toHaveLength(2);
+    const rows = await db.select().from(jobs);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.detailStatus === 'pending')).toBe(true);
+    expect(notifier.notifyAdmins).not.toHaveBeenCalled();
+  });
+
+  it('403 on a detail page stops the detail loop without counting an attempt', async () => {
+    const db = await freshDb();
+    await seed(db);
+    const urls: string[] = [];
+    const { notifier } = setup('');
+    const fetcher = {
+      get: async (url: string) => {
+        urls.push(url);
+        if (!url.includes('jobsearch')) throw new FetchError(url, 403);
+        return fx('search-react.html');
+      },
+    };
+    await expect(runCollect({ db, fetcher, notifier, log })).rejects.toThrow(
+      /returned 403/,
+    );
+    expect(urls.filter((u) => !u.includes('jobsearch'))).toHaveLength(1);
+    const rows = await db.select().from(jobs);
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.every((r) => r.detailAttempts === 0)).toBe(true);
   });
 });

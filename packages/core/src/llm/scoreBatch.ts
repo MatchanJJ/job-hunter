@@ -68,7 +68,7 @@ export async function scoreBatch(
   const timer = setTimeout(() => ctl.abort(), LLM_TIMEOUT_MS);
   let status: number;
   let text: string;
-  let retryAfter: string | null = null;
+  let retryAfter: string | null;
   try {
     const r = await fetchImpl(req.url, {
       method: 'POST',

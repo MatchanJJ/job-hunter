@@ -1,5 +1,6 @@
 import { createLogger, createPoliteFetcher } from '@jh/core';
 import { createDb } from '@jh/db';
+import { CRAWL_LIMITS } from './crawlConfig';
 import { runCollect } from './jobs/collect';
 import { loadWorkerEnv } from './env';
 import { createNotifier } from './lib/notify';
@@ -17,10 +18,7 @@ export function createContext() {
     () => new Date(),
   );
   const fetcher = createPoliteFetcher({
-    minIntervalMs: 3000,
-    timeoutMs: 20_000,
-    retries: 3,
-    backoffMs: 5000,
+    ...CRAWL_LIMITS,
     userAgent: env.CRAWL_USER_AGENT,
   });
   const collect = async () => {

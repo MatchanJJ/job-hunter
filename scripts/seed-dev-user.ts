@@ -14,7 +14,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { Writable } from 'node:stream';
+import { Writable, type Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
@@ -136,27 +136,41 @@ export async function seedKeys(
 
 // TTY: echo is muted by a sink stream (only the prompt is written, to stdout).
 // Piped: all stdin lines are read up front. Works in PowerShell and Git Bash.
-async function readSecrets(prompts: string[]): Promise<string[]> {
+async function readSecrets(prompts: string[]): Promise<string[] | null> {
   if (!process.stdin.isTTY) {
     const lines: string[] = [];
     for await (const l of createInterface({ input: process.stdin }))
       lines.push(l.trim());
     return prompts.map((_, n) => lines[n] ?? '');
   }
+  return askHidden(process.stdin, prompts);
+}
+
+// Returns the answers, or null if the prompt was closed (Ctrl+C / EOF) first.
+export async function askHidden(
+  input: Readable,
+  prompts: string[],
+): Promise<string[] | null> {
   const sink = new Writable({ write: (_c, _e, cb) => cb() });
-  const rl = createInterface({
-    input: process.stdin,
-    output: sink,
-    terminal: true,
-  });
-  const out: string[] = [];
-  for (const p of prompts) {
-    process.stdout.write(p);
-    out.push((await new Promise<string>((r) => rl.question('', r))).trim());
-    process.stdout.write('\n');
+  const rl = createInterface({ input, output: sink, terminal: true });
+  const closed = new Promise<null>((r) => rl.once('close', () => r(null)));
+  rl.on('SIGINT', () => rl.close());
+  try {
+    const out: string[] = [];
+    for (const p of prompts) {
+      process.stdout.write(p);
+      const a = await Promise.race([
+        new Promise<string>((r) => rl.question('', r)),
+        closed,
+      ]);
+      if (a === null) return null;
+      out.push(a.trim());
+      process.stdout.write('\n');
+    }
+    return out;
+  } finally {
+    rl.close();
   }
-  rl.close();
-  return out;
 }
 
 async function main(): Promise<void> {
@@ -191,10 +205,16 @@ async function main(): Promise<void> {
       excludeTerms: values['exclude-terms']?.split(','),
     });
     console.log(`seeded user ${r.userId} with ${r.keywords} keywords`);
-    const [groq, gemini] = await readSecrets([
+    const answers = await readSecrets([
       'Groq API key (priority 1, blank to skip): ',
       'Gemini API key (priority 2, blank to skip): ',
     ]);
+    if (!answers) {
+      console.error('\naborted');
+      process.exitCode = 130;
+      return;
+    }
+    const [groq, gemini] = answers;
     if (groq || gemini) {
       const ring = process.env.ENCRYPTION_KEYS;
       if (!ring) throw new Error('ENCRYPTION_KEYS is not set');
@@ -208,7 +228,7 @@ async function main(): Promise<void> {
         const k = res[p];
         if (k.outcome === 'stored')
           console.log(
-            `${p} key ����${k.last4} stored (priority ${PRIORITY[p]})`,
+            `${p} key ****${k.last4} stored (priority ${PRIORITY[p]})`,
           );
         else if (k.outcome === 'rejected')
           console.log(`${p} key rejected: ${k.reason}`);

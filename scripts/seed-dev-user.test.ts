@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
+import { PassThrough } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { decryptSecret } from '@jh/core';
 import { llmKeys, profiles, users } from '@jh/db';
 import { freshDb } from '@jh/db/test';
-import { seedKeys, seedUser } from './seed-dev-user';
+import { askHidden, seedKeys, seedUser } from './seed-dev-user';
 
 const base = {
   email: 'a@example.com',
@@ -169,5 +170,30 @@ describe('seedKeys', () => {
     const rows = await db.select().from(llmKeys);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ provider: 'groq', last4: '2222' });
+  });
+});
+
+describe('askHidden', () => {
+  it('returns null on Ctrl+C without echoing the typed text', async () => {
+    const input = new PassThrough();
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const p = askHidden(input, ['k1: ', 'k2: ']);
+    input.write('secret-typed');
+    input.write('\x03');
+    expect(await p).toBeNull();
+    const printed = write.mock.calls.map((x) => String(x[0])).join('');
+    write.mockRestore();
+    expect(printed).not.toContain('secret');
+  });
+
+  it('returns trimmed answers', async () => {
+    const input = new PassThrough();
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const p = askHidden(input, ['k1: ', 'k2: ']);
+    input.write(' a \r');
+    await new Promise((r) => setImmediate(r));
+    input.write('\r');
+    expect(await p).toEqual(['a', '']);
+    write.mockRestore();
   });
 });

@@ -1,6 +1,6 @@
 import type { Logger } from '@jh/core';
 
-const ORDER = ['expire', 'collect', 'score'] as const;
+const ORDER = ['expire', 'collect', 'score', 'alert'] as const;
 
 /** withRun already records and alerts; here a failed stage is only logged so the next one still runs. */
 export async function runDaily(

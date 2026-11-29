@@ -515,10 +515,16 @@ describe('runDaily', () => {
         expire: stage('expire'),
         collect: stage('collect', true),
         score: stage('score'),
+        alert: stage('alert'),
       },
       log,
     );
-    expect(order).toEqual(['expire', 'collect', 'score']);
-    expect(r).toEqual({ expire: 'ok', collect: 'failed', score: 'ok' });
+    expect(order).toEqual(['expire', 'collect', 'score', 'alert']);
+    expect(r).toEqual({
+      expire: 'ok',
+      collect: 'failed',
+      score: 'ok',
+      alert: 'ok',
+    });
   });
 });

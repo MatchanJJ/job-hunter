@@ -7,6 +7,7 @@ import {
 import { createDb } from '@jh/db';
 import { createBot } from './bot/createBot';
 import { CRAWL_LIMITS } from './crawlConfig';
+import { runAlert } from './jobs/alert';
 import { runCollect } from './jobs/collect';
 import { runDaily } from './jobs/daily';
 import { runExpire } from './jobs/expire';
@@ -28,7 +29,10 @@ export function createContext() {
   const notifier = createNotifier(
     db,
     async (chatId, text) => {
-      await bot.api.sendMessage(chatId, text, { parse_mode: 'HTML' });
+      await bot.api.sendMessage(chatId, text, {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+      });
     },
     () => new Date(),
     log,
@@ -58,6 +62,23 @@ export function createContext() {
           }),
         ),
       ),
+    alert: () =>
+      withRun(db, notifier, log, 'alert', async (stats) =>
+        Object.assign(
+          stats,
+          await runAlert({
+            db,
+            log,
+            send: async (chatId, text, keyboard) => {
+              await bot.api.sendMessage(chatId, text, {
+                parse_mode: 'HTML',
+                reply_markup: keyboard,
+                link_preview_options: { is_disabled: true },
+              });
+            },
+          }),
+        ),
+      ),
   };
   // Every entry point shares the 'daily' lock so nothing overlaps the cron.
   const locked =
@@ -75,6 +96,7 @@ export function createContext() {
       collect: locked(stage.collect),
       expire: locked(stage.expire),
       score: locked(stage.score),
+      alert: locked(stage.alert),
       daily: locked(() => runDaily(stage, log)),
     },
   };

@@ -201,7 +201,7 @@ export const jobs = pgTable(
     index('jobs_detail_queue')
       .on(t.detailStatus, t.foundAt)
       .where(sql`${t.detailStatus} = 'pending'`),
-    index('jobs_found_at').on(t.foundAt.desc()),
+    index('jobs_found_at').on(t.foundAt.desc().nullsFirst()),
   ],
 );
 
@@ -265,7 +265,9 @@ export const runs = pgTable(
       .default(sql`'{}'`),
     error: text('error'),
   },
-  (t) => [index('runs_stage_started').on(t.stage, t.startedAt.desc())],
+  (t) => [
+    index('runs_stage_started').on(t.stage, t.startedAt.desc().nullsFirst()),
+  ],
 );
 
 // SQL lives only in the hand-appended migration; .existing() keeps drizzle-kit from diffing it.

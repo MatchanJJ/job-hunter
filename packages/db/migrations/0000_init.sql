@@ -165,8 +165,8 @@ ALTER TABLE "telegram_links" ADD CONSTRAINT "telegram_links_user_id_users_id_fk"
 ALTER TABLE "user_jobs" ADD CONSTRAINT "user_jobs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_jobs" ADD CONSTRAINT "user_jobs_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "jobs_detail_queue" ON "jobs" USING btree ("detail_status","found_at") WHERE "jobs"."detail_status" = 'pending';--> statement-breakpoint
-CREATE INDEX "jobs_found_at" ON "jobs" USING btree ("found_at" DESC NULLS LAST);--> statement-breakpoint
-CREATE INDEX "runs_stage_started" ON "runs" USING btree ("stage","started_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "jobs_found_at" ON "jobs" USING btree ("found_at" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "runs_stage_started" ON "runs" USING btree ("stage","started_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "user_jobs_status" ON "user_jobs" USING btree ("user_id","status");--> statement-breakpoint
 CREATE INDEX "user_jobs_scored" ON "user_jobs" USING btree ("user_id","scored_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "user_jobs_unsynced" ON "user_jobs" USING btree ("user_id") WHERE "user_jobs"."synced_at" IS NULL;

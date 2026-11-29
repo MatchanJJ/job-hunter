@@ -6,17 +6,20 @@ on:
     paths:
       - 'packages/db/migrations/**'
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      DATABASE_URL_PROD:
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: migrate-prod
-  cancel-in-progress: false
-
 jobs:
   migrate:
     runs-on: ubuntu-latest
+    concurrency:
+      group: migrate-prod
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

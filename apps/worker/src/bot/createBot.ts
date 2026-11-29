@@ -13,10 +13,19 @@ export type BotDeps = {
   now?: () => Date;
 };
 
+// Telegram allows ~30 msg/s globally; stay under at 25, and keep the default 1 msg/s per chat.
+export const THROTTLE_OPTIONS = {
+  global: {
+    reservoir: 25,
+    reservoirRefreshAmount: 25,
+    reservoirRefreshInterval: 1000,
+  },
+};
+
 export function createBot(token: string, deps: BotDeps): Bot {
   const bot = new Bot(token);
   bot.api.config.use(autoRetry());
-  bot.api.config.use(apiThrottler());
+  bot.api.config.use(apiThrottler(THROTTLE_OPTIONS));
   // R48: private chats only; groups and channels are ignored silently.
   const priv = bot.chatType('private');
   const d = { ...deps, now: deps.now ?? (() => new Date()) };

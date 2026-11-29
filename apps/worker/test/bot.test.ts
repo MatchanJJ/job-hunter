@@ -2,6 +2,7 @@ import { createLogger, formatAlert } from '@jh/core';
 import {
   createLinkToken,
   jobs,
+  markBlocked,
   profiles,
   telegramLinks,
   userJobs,
@@ -12,7 +13,7 @@ import { freshDb } from '@jh/db/test';
 import { and, eq } from 'drizzle-orm';
 import type { Bot } from 'grammy';
 import { describe, expect, it } from 'vitest';
-import { createBot } from '../src/bot/createBot';
+import { createBot, THROTTLE_OPTIONS } from '../src/bot/createBot';
 
 const log = createLogger({ level: 'silent' });
 const NOW = new Date('2026-06-10T00:00:00Z');
@@ -303,6 +304,28 @@ describe('bot', () => {
     expect(h.sent()[0]!.text).toBe(
       '<b>Last 7 days</b>\nScored 0 · Alerted 1 · Applied 1 · Saved 0 · Skipped 0\n<b>All time</b>\nApplied 1',
     );
+  });
+
+  it('plain /start reactivates a blocked link', async () => {
+    const db = await freshDb();
+    const uid = await seedUser(db, 1);
+    await markBlocked(db, uid);
+    const h = harness(db);
+    await h.text('/start', 1001);
+    const [l] = await db
+      .select()
+      .from(telegramLinks)
+      .where(eq(telegramLinks.userId, uid));
+    expect(l!.status).toBe('active');
+    expect(h.sent()[0]!.text).toBe("You're linked. Use /help.");
+  });
+
+  it('throttler caps global sends at 25 per second', () => {
+    expect(THROTTLE_OPTIONS.global).toMatchObject({
+      reservoir: 25,
+      reservoirRefreshAmount: 25,
+      reservoirRefreshInterval: 1000,
+    });
   });
 
   it('group chat ignored', async () => {

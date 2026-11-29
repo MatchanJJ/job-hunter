@@ -110,3 +110,19 @@ describe('notify', () => {
     expect(sent).toEqual([102]);
   });
 });
+
+describe('withLock unlock failure', () => {
+  it('destroys the client and keeps the fn result', async () => {
+    const release = vi.fn();
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ ok: true }] })
+      .mockRejectedValueOnce(new Error('conn dead'));
+    const db = { $client: { connect: async () => ({ query, release }) } };
+    const out = await withLock(db as never, 'daily', async () => 'ran');
+    expect(out).toBe('ran');
+    expect(release).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'conn dead' }),
+    );
+  });
+});

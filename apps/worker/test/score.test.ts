@@ -255,17 +255,45 @@ describe('runScore', () => {
   it('user deleted mid-run is skipped', async () => {
     const db = await freshDb();
     await seedJobs(db, 2);
-    const a = await seedUser(db, 1, [G('key-a')]);
-    const b = await seedUser(db, 2, [G('key-b')]);
+    const ids: string[] = [];
+    for (let i = 1; i <= 3; i++)
+      ids.push(await seedUser(db, i, [G(`key-${i}`)]));
+    const [first, second, third] = ids.sort() as [string, string, string];
+    const warn = vi.spyOn(log, 'warn');
     const clock = { t: 0 };
-    const llm = fakeLlm(clock, async (c) => {
-      if (c.apiKey === 'key-a') await db.delete(users).where(eq(users.id, a));
+    let deleted = false;
+    const llm = fakeLlm(clock, async () => {
+      if (!deleted) {
+        deleted = true;
+        await db.delete(users).where(eq(users.id, second));
+      }
       return undefined as never;
     });
     const r = await runScore(deps(db, llm, clock, { concurrency: 1 }));
-    expect(r.users).toBe(2);
-    expect((await statuses(db, b)).every((x) => x.status === 'scored')).toBe(
-      true,
+    expect(r.users).toBe(3);
+    expect(warn).toHaveBeenCalledWith('user deleted mid-run, skipped');
+    for (const id of [first, third]) {
+      const rows = await statuses(db, id);
+      expect(rows).toHaveLength(2);
+      expect(rows.every((x) => x.status === 'scored')).toBe(true);
+    }
+  });
+
+  it('per-user errors are logged without ids or message text', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 1);
+    await seedUser(db, 1, [G('key-a')]);
+    const error = vi.spyOn(log, 'error');
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new Error(
+        'Failed query: params 123e4567-e89b-12d3-a456-426614174000 j000 secret reasons',
+      );
+    });
+    await runScore(deps(db, llm, clock));
+    expect(error).toHaveBeenCalled();
+    expect(JSON.stringify(error.mock.calls)).not.toMatch(
+      /123e4567|j000|secret reasons/,
     );
   });
 

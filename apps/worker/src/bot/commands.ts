@@ -1,6 +1,7 @@
 import { escapeHtml, formatAlert } from '@jh/core';
 import {
   findUserByTgUser,
+  markActive,
   redeemLinkToken,
   setAlertsPaused,
   stats,
@@ -63,7 +64,11 @@ export function registerCommands(bot: Composer<C>, deps: Deps): void {
       );
       return;
     }
-    await linked((c) => reply(c, "You're linked. Use /help."))(ctx);
+    const link = ctx.from && (await findUserByTgUser(db, ctx.from.id));
+    if (!link) return void (await invite(ctx));
+    // Unblocking the bot and sending /start resumes alerts (TRD 7.4).
+    if (link.status === 'blocked') await markActive(db, link.userId);
+    await reply(ctx, "You're linked. Use /help.");
   });
 
   bot.command(

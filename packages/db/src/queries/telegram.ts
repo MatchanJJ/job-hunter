@@ -211,6 +211,13 @@ export async function stats(
   return { last7, appliedAllTime };
 }
 
+export async function markActive(db: Db, userId: string): Promise<void> {
+  await db
+    .update(telegramLinks)
+    .set({ status: 'active' })
+    .where(eq(telegramLinks.userId, userId));
+}
+
 export async function markBlocked(db: Db, userId: string): Promise<void> {
   await db
     .update(telegramLinks)

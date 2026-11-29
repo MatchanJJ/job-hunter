@@ -7,6 +7,7 @@ import {
   getTelegramLink,
   jobs,
   linkTokens,
+  markActive,
   markBlocked,
   profiles,
   redeemLinkToken,
@@ -151,6 +152,15 @@ describe('telegram queries', () => {
       chat(1),
       min(2),
     );
+    expect((await getTelegramLink(db, a))!.status).toBe('active');
+  });
+
+  it('markActive reverses markBlocked', async () => {
+    const db = await freshDb();
+    const a = await seedUser(db);
+    await redeemLinkToken(db, await createLinkToken(db, a, NOW), chat(1), NOW);
+    await markBlocked(db, a);
+    await markActive(db, a);
     expect((await getTelegramLink(db, a))!.status).toBe('active');
   });
 

@@ -126,6 +126,20 @@ describe('notify', () => {
     expect(await db.select().from(notices)).toHaveLength(2);
   });
 
+  it('notify returns false instead of throwing when the send fails', async () => {
+    const db = await freshDb();
+    const uid = await seedUser(db, 1);
+    const n = createNotifier(
+      db,
+      async () => {
+        throw new Error('403 blocked');
+      },
+      () => new Date(),
+      log,
+    );
+    await expect(n.notify(uid, 'llm_key', 'a')).resolves.toBe(false);
+  });
+
   it('notifyAdmins reaches active admins only and never throws', async () => {
     const db = await freshDb();
     await seedUser(db, 1, 'admin');

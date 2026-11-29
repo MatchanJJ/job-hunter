@@ -106,3 +106,48 @@ docker compose up -d --no-deps --pull never worker
 ```
 
 The next deploy overwrites `:latest` again.
+
+## 9. Phase 2: encryption key and your LLM keys
+
+Scoring decrypts each user's stored API keys with one master keyring, `ENCRYPTION_KEYS`. The worker refuses to start without it, so **add it to the VM before merging the Phase 2 PR**.
+
+1. Generate it once, on your PC (prints JSON like `{"1":"<44 base64 chars>"}`):
+
+   ```powershell
+   node -e "console.log(JSON.stringify({1: require('crypto').randomBytes(32).toString('base64')}))"
+   ```
+
+   Save the output in your password manager. You'll need the same value on Vercel in Phase 4, and if it's lost every user has to re-enter their keys.
+
+2. On the VM, add it to `/opt/job-hunter/.env` with an editor (`nano /opt/job-hunter/.env`), as one line with no quotes around the JSON:
+
+   ```
+   ENCRYPTION_KEYS={"1":"<44 base64 chars>"}
+   ```
+
+3. Merge the Phase 2 PR (outside 07:45–08:30 PHT) and check **Deploy worker** is green. `docker compose ps` should show the worker `Up`, not restarting.
+
+4. Store your keys from a local checkout. Use **PowerShell**, not Git Bash, because Git Bash's terminal can show the "hidden" key prompts:
+
+   ```powershell
+   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
+   $env:ENCRYPTION_KEYS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'ENCRYPTION_KEYS JSON' -AsSecureString)))
+   pnpm tsx scripts/seed-dev-user.ts --email <your-email> --name "<your-name>" --profile-file "$HOME\Documents\jh-profile.txt" --keywords "react,next.js,python,typescript,flutter" --exclude-terms "sales,cold calling,appointment setter,telemarketing,customer service,customer support,call center,graphic designer,video editor,photo editor,illustrator,voice actor,voice over"
+   Remove-Item Env:DATABASE_URL, Env:ENCRYPTION_KEYS
+   ```
+
+   The script asks for the Groq key (priority 1), then the Gemini key (priority 2). Paste each and press Enter; nothing echoes. Each key gets a free test call before it's stored. Expected output:
+
+   ```
+   seeded user <id> with 5 keywords
+   groq key ****<last4> stored (priority 1)
+   gemini key ****<last4> stored (priority 2)
+   ```
+
+5. Score once by hand on the VM, then check the run:
+
+   ```bash
+   cd /opt/job-hunter && docker compose exec worker node dist/cli.js score
+   ```
+
+   In Neon: `select ok, stats from runs where stage = 'score' order by started_at desc limit 1;` Expect `ok = true` and `scored > 0` (it can take several minutes: requests on one key are spaced 45 s apart).

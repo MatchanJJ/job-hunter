@@ -32,9 +32,21 @@ describe('schema', () => {
   it('migrations apply on empty db', async () => {
     const db = await freshDb();
     const r = await db.execute(
-      sql`select count(*)::int as n from information_schema.tables where table_schema = 'public'`,
+      sql`select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`,
     );
-    expect(r.rows[0]!.n).toBeGreaterThanOrEqual(11);
+    expect(r.rows.map((x) => x.table_name)).toEqual([
+      'google_connections',
+      'invite_codes',
+      'jobs',
+      'link_tokens',
+      'llm_keys',
+      'notices',
+      'profiles',
+      'runs',
+      'telegram_links',
+      'user_jobs',
+      'users',
+    ]);
   });
 
   it('profile rejects 6 keywords', async () => {

@@ -280,4 +280,38 @@ describe('scoring queries', () => {
     expect([r.status, r.lastError]).toEqual(['ok', null]);
     expect(r.lastOkAt).not.toBeNull();
   });
+
+  it('queries for user A never touch or expose user B rows on the same job', async () => {
+    const db = await freshDb();
+    const a = await seedUser(db, 1);
+    const b = await seedUser(db, 2);
+    await seedJobs(db, [{ id: 'j', title: 'T-j' }]);
+    await insertMatches(db, a, ['j']);
+    expect((await candidateJobs(db, b, 10)).map((j) => j.id)).toEqual(['j']);
+    await insertMatches(db, b, ['j']);
+    const rowB = async () =>
+      (await db.select().from(userJobs).where(eq(userJobs.userId, b)))[0]!;
+    const before = await rowB();
+
+    await recordScoreFailure(db, a, ['j']);
+    await recordScoreFailure(db, a, ['j']);
+    await recordScoreFailure(db, a, ['j']);
+    expect(await rowB()).toEqual(before);
+    expect((await pickPending(db, b, 10)).map((j) => j.id)).toEqual(['j']);
+    expect(await pickPending(db, a, 10)).toEqual([]);
+
+    await db
+      .update(userJobs)
+      .set({ status: 'pending', scoreAttempts: 0 })
+      .where(eq(userJobs.userId, a));
+    await saveScores(db, a, [entry('j')], 'm');
+    expect(await rowB()).toEqual(before);
+
+    await db
+      .update(userJobs)
+      .set({ status: 'applied', decidedAt: new Date() })
+      .where(eq(userJobs.userId, a));
+    expect(await recentFeedback(db, b)).toEqual({ applied: [], skipped: [] });
+    expect((await recentFeedback(db, a)).applied).toEqual(['T-j']);
+  });
 });

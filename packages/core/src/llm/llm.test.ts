@@ -149,7 +149,10 @@ describe('scoreBatch', () => {
         ),
       );
     const err = (f: typeof fetch) =>
-      scoreBatch('groq', 'k', 'm', 'P', f).catch((e: unknown) => e as LlmError);
+      scoreBatch('groq', 'k', 'm', 'P', f).then(
+        () => undefined as never,
+        (e: unknown) => e as LlmError,
+      );
     expect(await err(withRa('20'))).toMatchObject({
       kind: 'rate_limited',
       retryAfterMs: 20_000,

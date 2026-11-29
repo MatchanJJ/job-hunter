@@ -24,7 +24,8 @@ export async function testLlmKey(
       signal: AbortSignal.timeout(30_000),
     });
     const kind = kindForStatus(r.status, await r.text());
-    return kind ? { ok: false, reason: kind } : { ok: true };
+    if (!kind) return { ok: true };
+    return { ok: false, reason: kind === 'bad_output' ? 'network' : kind };
   } catch {
     return { ok: false, reason: 'network' };
   }

@@ -137,7 +137,13 @@ describe('runScore', () => {
     expect(llm.calls.map((c) => c.ids.length)).toEqual([
       6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
     ]);
-    expect(r).toEqual({ users: 1, scored: 60, failed: 0 });
+    expect(r).toEqual({
+      users: 1,
+      scored: 60,
+      failed: 0,
+      tooLarge: 0,
+      decryptFailed: 0,
+    });
     expect(
       (await statuses(db, uid)).filter((x) => x.status === 'scored'),
     ).toHaveLength(60);
@@ -165,6 +171,103 @@ describe('runScore', () => {
       uid,
       'llm_key',
       'Your Groq key hit its daily limit. Unscored jobs will retry tomorrow.',
+    );
+  });
+
+  it('stores the error message on the key when marking it', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 1);
+    const uid = await seedUser(db, 1, [G('key-a')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new LlmError('rate_limited', 'groq returned HTTP 429');
+    });
+    await runScore(deps(db, llm, clock));
+    const [k] = await db.select().from(llmKeys).where(eq(llmKeys.userId, uid));
+    expect(k).toMatchObject({
+      status: 'rate_limited',
+      lastError: 'groq returned HTTP 429',
+    });
+  });
+
+  it('short 429 is retried once on the same key after the longer of retry-after and spacing', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const uid = await seedUser(db, 1, [G('key-a'), M('key-b')]);
+    const clock = { t: 0 };
+    let first = true;
+    const llm = fakeLlm(clock, () => {
+      if (first) {
+        first = false;
+        throw new LlmError('rate_limited', 'groq returned HTTP 429', {
+          retryAfterMs: 50_000,
+        });
+      }
+      return undefined as never;
+    });
+    const d = deps(db, llm, clock);
+    const r = await runScore(d);
+    expect(llm.calls.map((c) => c.apiKey)).toEqual(['key-a', 'key-a']);
+    expect(llm.calls[1]!.at - llm.calls[0]!.at).toBe(50_000);
+    expect(r.scored).toBe(2);
+    const [k] = await db.select().from(llmKeys).where(eq(llmKeys.userId, uid));
+    expect(k!.status).toBe('ok');
+    expect(d.notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('429 twice -> key marked rate_limited with last_error, fallback used', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const uid = await seedUser(db, 1, [G('key-a'), M('key-b')]);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, (c) => {
+      if (c.apiKey === 'key-a')
+        throw new LlmError('rate_limited', 'groq returned HTTP 429', {
+          retryAfterMs: 20_000,
+        });
+      return undefined as never;
+    });
+    const d = deps(db, llm, clock);
+    const r = await runScore(d);
+    expect(llm.calls.map((c) => c.apiKey)).toEqual(['key-a', 'key-a', 'key-b']);
+    expect(r.scored).toBe(2);
+    const [k] = await db
+      .select()
+      .from(llmKeys)
+      .where(and(eq(llmKeys.userId, uid), eq(llmKeys.priority, 1)));
+    expect(k).toMatchObject({
+      status: 'rate_limited',
+      lastError: 'groq returned HTTP 429',
+    });
+    expect(d.notifier.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('413 is counted as tooLarge, warned, falls back, and does not mark the key or notify', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 2);
+    const uid = await seedUser(db, 1, [G('key-a'), M('key-b')]);
+    const warn = vi.spyOn(log, 'warn');
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, (c) => {
+      if (c.apiKey === 'key-a')
+        throw new LlmError('bad_output', 'groq returned HTTP 413', {
+          status: 413,
+        });
+      return undefined as never;
+    });
+    const d = deps(db, llm, clock);
+    const r = await runScore(d);
+    expect(llm.calls.map((c) => c.apiKey)).toEqual(['key-a', 'key-b']);
+    expect(r).toMatchObject({ scored: 2, tooLarge: 1 });
+    const [k] = await db
+      .select()
+      .from(llmKeys)
+      .where(and(eq(llmKeys.userId, uid), eq(llmKeys.priority, 1)));
+    expect(k!.status).toBe('ok');
+    expect(d.notifier.notify).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      { keyId: k!.id, status: 413 },
+      'request too large for key',
     );
   });
 

@@ -131,7 +131,7 @@ describe('scoreBatch', () => {
       await kind(fake(400, '{"error":{"status":"API_KEY_INVALID"}}'), 'gemini'),
     ).toBe('invalid');
     expect(await kind(fake(429, 'x'))).toBe('rate_limited');
-    expect(await kind(fake(413, 'x'))).toBe('rate_limited');
+    expect(await kind(fake(413, 'x'))).toBe('bad_output');
     expect(await kind(fake(500, 'x'))).toBe('network');
     expect(await kind(() => Promise.reject(new Error('boom')))).toBe('network');
     expect(await kind(fake(200, fx('malformed.json')))).toBe('bad_output');
@@ -140,6 +140,23 @@ describe('scoreBatch', () => {
         fake(200, '{"choices":[{"message":{"content":"{\\"a\\":1}"}}]}'),
       ),
     ).toBe('bad_output');
+  });
+  it('surfaces a short retry-after on 429 and ignores a long one', async () => {
+    const withRa = (ra: string) =>
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(
+          new Response('x', { status: 429, headers: { 'retry-after': ra } }),
+        ),
+      );
+    const err = (f: typeof fetch) =>
+      scoreBatch('groq', 'k', 'm', 'P', f).catch((e: unknown) => e as LlmError);
+    expect(await err(withRa('20'))).toMatchObject({
+      kind: 'rate_limited',
+      retryAfterMs: 20_000,
+    });
+    expect((await err(withRa('61'))).retryAfterMs).toBeUndefined();
+    expect((await err(withRa('soon'))).retryAfterMs).toBeUndefined();
+    expect((await err(fake(429, 'x'))).retryAfterMs).toBeUndefined();
   });
   it('never leaks the key, prompt or body in the error message', async () => {
     const e = await scoreBatch(

@@ -68,6 +68,7 @@ export async function scoreBatch(
   const timer = setTimeout(() => ctl.abort(), LLM_TIMEOUT_MS);
   let status: number;
   let text: string;
+  let retryAfter: string | null = null;
   try {
     const r = await fetchImpl(req.url, {
       method: 'POST',
@@ -76,6 +77,7 @@ export async function scoreBatch(
       signal: ctl.signal,
     });
     status = r.status;
+    retryAfter = r.headers.get('retry-after');
     text = await r.text();
   } catch {
     throw new LlmError('network', `${provider} request failed`);
@@ -83,7 +85,14 @@ export async function scoreBatch(
     clearTimeout(timer);
   }
   const kind = kindForStatus(status, text);
-  if (kind) throw new LlmError(kind, `${provider} returned HTTP ${status}`);
+  if (kind) {
+    const secs = status === 429 && retryAfter ? Number(retryAfter) : NaN;
+    throw new LlmError(kind, `${provider} returned HTTP ${status}`, {
+      status,
+      retryAfterMs:
+        secs >= 0 && secs <= 60 ? Math.round(secs * 1000) : undefined,
+    });
+  }
   try {
     const content = extractText(provider, JSON.parse(text));
     if (typeof content !== 'string') throw new Error('no content');

@@ -50,16 +50,26 @@ const safeErr = (e: unknown) => ({
   type: e instanceof Error ? e.name : typeof e,
 });
 
-export async function runScore(
-  deps: ScoreDeps,
-): Promise<{ users: number; scored: number; failed: number }> {
+export async function runScore(deps: ScoreDeps): Promise<{
+  users: number;
+  scored: number;
+  failed: number;
+  tooLarge: number;
+  decryptFailed: number;
+}> {
   const { db, log } = deps;
   const now = deps.now ?? Date.now;
   const sleep =
     deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const spacing = deps.keySpacingMs ?? 45_000;
   const lastEnd = new Map<string, number>(); // key id -> end of its last request
-  const totals = { users: 0, scored: 0, failed: 0 };
+  const totals = {
+    users: 0,
+    scored: 0,
+    failed: 0,
+    tooLarge: 0,
+    decryptFailed: 0,
+  };
 
   await resetRateLimitedKeys(db);
   const list = await listScoringUsers(db);
@@ -98,17 +108,32 @@ export async function runScore(
             deps.keyring,
           );
           attempted = true;
-          const wait = (lastEnd.get(key.id) ?? -Infinity) + spacing - now();
-          if (wait > 0) await sleep(wait);
+          const call = async () => {
+            const wait = (lastEnd.get(key.id) ?? -Infinity) + spacing - now();
+            if (wait > 0) await sleep(wait);
+            try {
+              return await deps.llm.scoreBatch(
+                key.provider,
+                apiKey,
+                key.model,
+                prompt,
+              );
+            } finally {
+              lastEnd.set(key.id, now());
+            }
+          };
           try {
-            raw = await deps.llm.scoreBatch(
-              key.provider,
-              apiKey,
-              key.model,
-              prompt,
-            );
-          } finally {
-            lastEnd.set(key.id, now());
+            raw = await call();
+          } catch (e) {
+            // Short 429: wait once, then retry; the 45 s spacing in call() makes the total the longer of the two.
+            if (
+              !(e instanceof LlmError) ||
+              e.kind !== 'rate_limited' ||
+              e.retryAfterMs === undefined
+            )
+              throw e;
+            await sleep(e.retryAfterMs);
+            raw = await call();
           }
           used = key;
           break;
@@ -120,8 +145,14 @@ export async function runScore(
           } else if (err instanceof LlmError) {
             if (err.kind === 'invalid' || err.kind === 'rate_limited') {
               dead.add(key.id);
-              await setKeyStatus(db, key.id, err.kind, err.kind);
+              await setKeyStatus(db, key.id, err.kind, err.message);
               await notify(u.userId, key.provider, err.kind);
+            } else if (err.status === 413) {
+              totals.tooLarge++;
+              log.warn(
+                { keyId: key.id, status: 413 },
+                'request too large for key',
+              );
             } else
               log.warn(
                 { keyId: key.id, kind: err.kind },

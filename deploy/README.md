@@ -23,7 +23,7 @@ Repo, Settings, Secrets and variables, Actions, New repository secret:
 
 Add the matching public key to `~/.ssh/authorized_keys` of `<vm-ssh-user>` on the VM.
 
-For `VM_SSH_KNOWN_HOSTS`, copy the VM's line from a `~/.ssh/known_hosts` you already trust (`ssh-keygen -F <vm-host-or-ip>`), or read the host key on the VM itself (`cat /etc/ssh/ssh_host_ed25519_key.pub`, prefixed with `<vm-host-or-ip> `). Use `ssh-keyscan -t ed25519 <vm-host-or-ip>` only as a last resort, and compare its fingerprint (`ssh-keygen -lf`) with the one shown on the VM.
+For `VM_SSH_KNOWN_HOSTS`, copy the VM's line from a `~/.ssh/known_hosts` you already trust (`ssh-keygen -F <vm-host-or-ip>`; copy only the key line, not the `# Host … found` comment), or read the host key on the VM itself (`cat /etc/ssh/ssh_host_ed25519_key.pub`, prefixed with `<vm-host-or-ip> `). Use `ssh-keyscan -t ed25519 <vm-host-or-ip>` only as a last resort, and compare its fingerprint (`ssh-keygen -lf`) with the one shown on the VM.
 
 ## 3. VM setup
 

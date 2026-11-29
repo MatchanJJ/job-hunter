@@ -42,7 +42,7 @@ export async function nextDetailBatch(
     db
       .select({ id: jobs.id, url: jobs.url, title: jobs.title })
       .from(jobs)
-      // 10 days matches the scoring/expiry window (TRD �7.3, FR-13), so detail fetches on older jobs are wasted.
+      // 10 days matches the scoring/expiry window (TRD 7.3, FR-13), so detail fetches on older jobs are wasted.
       .where(
         and(
           eq(jobs.detailStatus, 'pending'),

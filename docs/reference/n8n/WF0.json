@@ -1,0 +1,76 @@
+{
+  "name": "WF0 — Error Handler",
+  "nodes": [
+    {
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Send Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "<redacted:chat_id>",
+        "text": "=<b>Job Hunter error</b>\nWorkflow: {{ String($json.workflow.name).replace(/[<>&]/g, \"\") }}\nNode: {{ String($json.execution.lastNodeExecuted || \"unknown\").replace(/[<>&]/g, \"\") }}\nError: {{ String($json.execution.error?.message || \"unknown\").replace(/[<>&]/g, \"\").slice(0, 500) }}\n{{ $json.execution.url || \"\" }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "<redacted:id>",
+      "credentials": {
+        "telegramApi": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## WF0 — Error Handler\nSet as the Error Workflow on WF1–WF5. Fires only on automatic (production) runs, not manual tests.\n\nSetup: pick the Telegram credential and paste your chat ID in **Send Error**.",
+        "color": 3,
+        "width": 416,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

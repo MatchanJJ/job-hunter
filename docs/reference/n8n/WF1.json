@@ -1,0 +1,556 @@
+{
+  "name": "WF1 — Collector",
+  "nodes": [
+    {
+      "name": "Schedule ",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -16,
+        16
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        192,
+        16
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<redacted:sheet_id>",
+          "mode": "list",
+          "cachedResultName": "Job Hunter",
+          "cachedResultUrl": "<redacted:url>"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 803617234,
+          "mode": "list",
+          "cachedResultName": "config",
+          "cachedResultUrl": "<redacted:url>"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Build Keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        16
+      ],
+      "parameters": {
+        "jsCode": "const cfg = Object.fromEntries($input.all().map(i => [i.json.key, i.json.value]));\nconst keywords = String(cfg.keywords || '')\n  .split(',').map(s => s.trim()).filter(Boolean);\n\nreturn keywords.map(k => ({ json: { keyword: k } }));"
+      }
+    },
+    {
+      "name": "Fetch Search Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        656,
+        16
+      ],
+      "parameters": {
+        "url": "=https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword={{ encodeURIComponent($json.keyword) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "name": "Parse Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        16
+      ],
+      "alwaysOutputData": true,
+      "parameters": {
+        "jsCode": "const keywords = $('Build Keywords').all();\nconst seen = new Set();\nconst out = [];\n\n$input.all().forEach((item, i) => {\n  const html = item.json.data || '';\n  const keyword = keywords[i]?.json.keyword || '';\n  const re = /\\/jobseekers\\/job\\/([A-Za-z0-9-]*?)-?(\\d{5,})(?=[\"'?#])/g;\n  let m;\n  while ((m = re.exec(html)) !== null) {\n    const id = m[2];\n    if (seen.has(id)) continue;\n    seen.add(id);\n    out.push({ json: {\n      job_id: `ojph_${id}`,\n      source: 'onlinejobs.ph',\n      keyword,\n      title: m[1] ? m[1].replace(/-/g, ' ') : '(see listing)',\n      url: `https://www.onlinejobs.ph/jobseekers/job/${m[1] ? m[1] + '-' : ''}${id}`,\n      status: 'new',\n      found_at: $now.toISO(),\n      updated_at: $now.toISO(),\n    }});\n  }\n});\n\nreturn out;"
+      }
+    },
+    {
+      "name": "Save Jobs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1536,
+        -224
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<redacted:sheet_id>",
+          "mode": "list",
+          "cachedResultName": "Job Hunter",
+          "cachedResultUrl": "<redacted:url>"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 957041570,
+          "mode": "list",
+          "cachedResultName": "jobs",
+          "cachedResultUrl": "<redacted:url>"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "job_id"
+          ],
+          "schema": [
+            {
+              "id": "job_id"
+            },
+            {
+              "id": "source"
+            },
+            {
+              "id": "keyword"
+            },
+            {
+              "id": "title"
+            },
+            {
+              "id": "url"
+            },
+            {
+              "id": "found_at"
+            },
+            {
+              "id": "employment_type"
+            },
+            {
+              "id": "salary"
+            },
+            {
+              "id": "hours_per_week"
+            },
+            {
+              "id": "skills"
+            },
+            {
+              "id": "description"
+            },
+            {
+              "id": "score"
+            },
+            {
+              "id": "fit"
+            },
+            {
+              "id": "reasons"
+            },
+            {
+              "id": "red_flags"
+            },
+            {
+              "id": "status"
+            },
+            {
+              "id": "alerted_at"
+            },
+            {
+              "id": "applied_at"
+            },
+            {
+              "id": "updated_at"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Run Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        112
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  run_at: $now.toISO(),\n  keywords: $('Build Keywords').all().length,\n  jobs_found: $input.all().filter(i => i.json.job_id).length,\n}}];"
+      }
+    },
+    {
+      "name": "Log Run",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1312,
+        112
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<redacted:sheet_id>",
+          "mode": "list",
+          "cachedResultName": "Job Hunter",
+          "cachedResultUrl": "<redacted:url>"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 390469048,
+          "mode": "list",
+          "cachedResultName": "runs",
+          "cachedResultUrl": "<redacted:url>"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "run_at"
+            },
+            {
+              "id": "keywords"
+            },
+            {
+              "id": "jobs_found"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Read Existing IDs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        -224
+      ],
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Job Hunter",
+          "mode": "id",
+          "value": "<redacted:sheet_id>"
+        },
+        "operation": "read",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "jobs",
+          "mode": "list",
+          "value": 957041570
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Keep New Only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        -224
+      ],
+      "parameters": {
+        "jsCode": "// Sheet rows already saved (Read Existing IDs) vs jobs found this run (Parse Jobs)\nconst sheetRows = $input.all().map(i => i.json).filter(r => r.job_id);\nconst existing = new Set(sheetRows.map(r => String(r.job_id)));\nconst cfg = Object.fromEntries($('Read Config').all().map(i => [i.json.key, i.json.value]));\nconst maxNew = Number(cfg.max_new_per_run || 30);\nconst maxAgeDays = Number(cfg.max_backlog_days || 10);\nconst cutoff = $now.minus({ days: maxAgeDays }).toMillis();\n\nconst fresh = $('Parse Jobs').all()\n  .map(i => i.json)\n  .filter(j => j.job_id && !existing.has(j.job_id));\n\n// Rows saved earlier but never scored get another chance, newest first.\n// Rows older than max_backlog_days are left for the sheet (mark them 'expired').\nconst backlog = sheetRows\n  .filter(r => r.status === 'new' && Date.parse(r.found_at) >= cutoff)\n  .sort((a, b) => Date.parse(b.found_at) - Date.parse(a.found_at))\n  .map(r => ({ job_id: r.job_id, source: r.source, keyword: r.keyword, title: r.title, url: r.url, status: 'new', found_at: r.found_at, updated_at: r.updated_at }));\n\nreturn [...fresh, ...backlog].slice(0, maxNew).map(j => ({ json: j }));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "name": "Pass New Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -224
+      ],
+      "parameters": {
+        "jsCode": "// Save Jobs outputs the Sheets response; hand WF2 the original job items\nreturn $('Keep New Only').all();",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "name": "Call Enrich & Score",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1984,
+        -224
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "WF2 — Enrich & Score",
+          "mode": "id",
+          "value": "<redacted:id>"
+        }
+      }
+    },
+    {
+      "name": "Zero Jobs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1536,
+        112
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "zero-jobs",
+              "leftValue": "={{ Number($json.jobs_found) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Send Block Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        96
+      ],
+      "parameters": {
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "chatId": "={{ $('Read Config').all().find(r => r.json.key === 'telegram_chat_id').json.value }}",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "=OnlineJobs.ph returned 0 jobs for all {{ $json.keywords }} keywords. Possible block or page change. Check the latest WF1 execution."
+      },
+      "webhookId": "<redacted:id>",
+      "credentials": {
+        "telegramApi": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule ": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Build Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Keywords": {
+      "main": [
+        [
+          {
+            "node": "Fetch Search Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Search Page": {
+      "main": [
+        [
+          {
+            "node": "Parse Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Jobs": {
+      "main": [
+        [
+          {
+            "node": "Run Summary",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Existing IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Summary": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Zero Jobs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing IDs": {
+      "main": [
+        [
+          {
+            "node": "Keep New Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep New Only": {
+      "main": [
+        [
+          {
+            "node": "Save Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Jobs": {
+      "main": [
+        [
+          {
+            "node": "Pass New Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass New Jobs": {
+      "main": [
+        [
+          {
+            "node": "Call Enrich & Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zero Jobs?": {
+      "main": [
+        [
+          {
+            "node": "Send Block Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "<redacted:id>"
+  }
+}

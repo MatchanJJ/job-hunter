@@ -1,6 +1,14 @@
 import { createContext } from './context';
 
-const names = ['alert', 'collect', 'daily', 'expire', 'score'] as const; // later tasks add the rest
+const names = [
+  'alert',
+  'collect',
+  'daily',
+  'digest',
+  'expire',
+  'score',
+  'weekly',
+] as const;
 
 function usage(): void {
   console.log(

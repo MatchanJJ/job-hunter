@@ -13,9 +13,31 @@ const task = cron.schedule(
   { timezone: 'Asia/Manila' },
 );
 
+const manila = { timezone: 'Asia/Manila' };
+const digestTask = cron.schedule(
+  '0 20 * * *',
+  () => {
+    void jobs
+      .digest()
+      .catch((err: unknown) => log.error({ err }, 'digest failed'));
+  },
+  manila,
+);
+const weeklyTask = cron.schedule(
+  '0 18 * * 0',
+  () => {
+    void jobs
+      .weekly()
+      .catch((err: unknown) => log.error({ err }, 'weekly failed'));
+  },
+  manila,
+);
+
 const shutdown = (): void => {
   void (async () => {
     await task.stop();
+    await digestTask.stop();
+    await weeklyTask.stop();
     await bot.stop();
     await db.$client.end();
     process.exit(0);

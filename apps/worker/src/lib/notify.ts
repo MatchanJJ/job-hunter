@@ -16,7 +16,7 @@ export type Notifier = {
 const MANILA_OFFSET_MS = 8 * 3600_000; // Asia/Manila is UTC+8 year-round (no DST).
 const DAY_MS = 24 * 3600_000;
 
-function manilaDayStart(now: Date): Date {
+export function manilaDayStart(now: Date): Date {
   const local = now.getTime() + MANILA_OFFSET_MS;
   return new Date(local - (local % DAY_MS) - MANILA_OFFSET_MS);
 }

@@ -17,3 +17,4 @@ export {
   planKeywords,
   rotate,
 } from './keywords/plan';
+export { createPoliteFetcher, FetchError } from './scrape/politeFetcher';

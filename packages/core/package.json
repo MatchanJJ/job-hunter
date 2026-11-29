@@ -10,9 +10,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
-  "devDependencies": {
-    "@types/node": "^26.6.11"
-  },
   "dependencies": {
     "pino": "^10.4.0",
     "zod": "^4.6.7"

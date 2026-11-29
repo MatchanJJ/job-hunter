@@ -45,10 +45,11 @@ export function createPoliteFetcher(opts: PoliteFetcherOptions): {
       const res = await doFetch(url, {
         headers: { 'User-Agent': opts.userAgent },
         signal: ctrl.signal,
-        redirect: 'follow',
+        redirect: 'manual',
         credentials: 'omit',
       });
       if (res.ok) return await res.text();
+      await res.body?.cancel().catch(() => undefined);
       throw new FetchError(url, res.status);
     } catch (e) {
       throw e instanceof FetchError ? e : new FetchError(url, undefined, e);

@@ -14,7 +14,11 @@ function setup(
     const r = responses[Math.min(i++, responses.length - 1)]!;
     t += 10; // request duration
     if (r instanceof Error) throw r;
-    return r.clone();
+    // A fresh Response per call: cancel() on a tee'd clone would never settle.
+    return new Response(await r.clone().text(), {
+      status: r.status,
+      headers: r.headers,
+    });
   }) as unknown as typeof fetch;
   const f = createPoliteFetcher({
     minIntervalMs: 5000,
@@ -80,6 +84,14 @@ describe('politeFetcher', () => {
   it('does not retry 404', async () => {
     const { f, calls } = setup([new Response('', { status: 404 })]);
     await expect(f.get('https://x/a')).rejects.toMatchObject({ status: 404 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('does not follow redirects: a 302 is one non-retryable call', async () => {
+    const { f, calls } = setup([
+      new Response('', { status: 302, headers: { location: 'https://x/b' } }),
+    ]);
+    await expect(f.get('https://x/a')).rejects.toMatchObject({ status: 302 });
     expect(calls).toHaveLength(1);
   });
 

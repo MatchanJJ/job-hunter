@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { jobs, profiles, userJobs, users } from '../src/index';
 import { freshDb } from './setup';
@@ -100,5 +100,18 @@ describe('schema', () => {
       'google_status',
       'last_scored_at',
     ]);
+  });
+});
+
+describe('updated_at', () => {
+  it('advances on a drizzle update', async () => {
+    const db = await freshDb();
+    const u = await addUser(db);
+    const [after] = await db
+      .update(users)
+      .set({ name: 'B' })
+      .where(eq(users.id, u.id))
+      .returning();
+    expect(after!.updatedAt.getTime()).toBeGreaterThan(u.updatedAt.getTime());
   });
 });

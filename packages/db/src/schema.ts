@@ -53,7 +53,11 @@ export const noticeKind = pgEnum('notice_kind', ['llm_key', 'google', 'sheet']);
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => tstz('created_at').notNull().defaultNow();
-const updatedAt = () => tstz('updated_at').notNull().defaultNow();
+const updatedAt = () =>
+  tstz('updated_at')
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => sql`now()`);
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),

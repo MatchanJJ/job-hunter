@@ -18,3 +18,4 @@ export {
   rotate,
 } from './keywords/plan';
 export { createPoliteFetcher, FetchError } from './scrape/politeFetcher';
+export { prefilter } from './match/prefilter';

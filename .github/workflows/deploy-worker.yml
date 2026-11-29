@@ -15,6 +15,10 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
 jobs:
   migrate:
     permissions:

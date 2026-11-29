@@ -1,0 +1,1 @@
+{"id":"chatcmpl-1","object":"chat.completion","model":"openai/gpt-oss-120b","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"results\":[{\"job_id\":\"ojph_1\",\"score\":80,\"fit\":\"strong\",\"reasons\":\"Matches React.\",\"red_flags\":\"\"}]}"}}],"usage":{"prompt_tokens":100,"completion_tokens":50,"total_tokens":150}}

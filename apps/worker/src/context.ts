@@ -1,7 +1,15 @@
-import { createLogger, createPoliteFetcher } from '@jh/core';
+import {
+  createLogger,
+  createPoliteFetcher,
+  parseKeyring,
+  scoreBatch,
+} from '@jh/core';
 import { createDb } from '@jh/db';
 import { CRAWL_LIMITS } from './crawlConfig';
 import { runCollect } from './jobs/collect';
+import { runDaily } from './jobs/daily';
+import { runExpire } from './jobs/expire';
+import { runScore } from './jobs/score';
 import { loadWorkerEnv } from './env';
 import { createNotifier } from './lib/notify';
 import { withLock } from './lib/withLock';
@@ -22,14 +30,44 @@ export function createContext() {
     ...CRAWL_LIMITS,
     userAgent: env.CRAWL_USER_AGENT,
   });
-  const collect = async () => {
-    const r = await withLock(db, 'daily', () =>
+  const keyring = parseKeyring(env.ENCRYPTION_KEYS);
+  const stage = {
+    expire: () => withRun(db, notifier, log, 'expire', () => runExpire({ db })),
+    collect: () =>
       withRun(db, notifier, log, 'collect', (stats) =>
         runCollect({ db, fetcher, notifier, log, stats }),
       ),
-    );
-    if (r === 'locked') log.warn('collect skipped: lock held');
-    return r;
+    score: () =>
+      withRun(db, notifier, log, 'score', async (stats) =>
+        Object.assign(
+          stats,
+          await runScore({
+            db,
+            keyring,
+            notifier,
+            log,
+            llm: { scoreBatch },
+            appUrl: env.APP_URL,
+          }),
+        ),
+      ),
   };
-  return { db, log, jobs: { collect } };
+  // Every entry point shares the 'daily' lock so nothing overlaps the cron.
+  const locked =
+    <T>(fn: () => Promise<T>) =>
+    async () => {
+      const r = await withLock(db, 'daily', fn);
+      if (r === 'locked') log.warn('skipped: lock held');
+      return r;
+    };
+  return {
+    db,
+    log,
+    jobs: {
+      collect: locked(stage.collect),
+      expire: locked(stage.expire),
+      score: locked(stage.score),
+      daily: locked(() => runDaily(stage, log)),
+    },
+  };
 }

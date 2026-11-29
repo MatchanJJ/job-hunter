@@ -18,3 +18,9 @@ export {
   rotate,
 } from './keywords/plan';
 export { createPoliteFetcher, FetchError } from './scrape/politeFetcher';
+export { prefilter } from './match/prefilter';
+export { LlmError, type Provider } from './llm/errors';
+export { PAGE_TEXT_LIMIT, buildScoringPrompt } from './llm/prompt';
+export { ScoreEntry, ScoreResponse, parseEntries } from './llm/schema';
+export { LLM_TIMEOUT_MS, scoreBatch } from './llm/scoreBatch';
+export { testLlmKey } from './llm/testKey';

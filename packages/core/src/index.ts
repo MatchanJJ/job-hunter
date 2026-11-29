@@ -6,3 +6,5 @@ export {
   last4,
   parseKeyring,
 } from './crypto/secretbox';
+export { loadEnv } from './env';
+export { createLogger, type Logger } from './log';

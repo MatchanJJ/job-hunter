@@ -8,6 +8,14 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "job": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@jh/core": "workspace:*",
+    "@jh/db": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "node-cron": "^4.6.0",
+    "zod": "^4.6.7"
   }
 }

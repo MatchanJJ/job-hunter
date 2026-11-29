@@ -2,10 +2,12 @@ import { EventEmitter } from 'node:events';
 import { freshDb } from '@jh/db/test';
 import { notices, runs, telegramLinks, users } from '@jh/db';
 import { describe, expect, it, vi } from 'vitest';
+import { createLogger } from '@jh/core';
 import { createNotifier } from '../src/lib/notify';
 import { withLock } from '../src/lib/withLock';
 import { withRun } from '../src/lib/withRun';
 
+const log = createLogger({ level: 'silent' });
 const noNotifier = { notify: vi.fn(), notifyAdmins: vi.fn() };
 
 async function seedUser(
@@ -41,7 +43,7 @@ describe('withLock', () => {
 describe('withRun', () => {
   it('records ok and stats', async () => {
     const db = await freshDb();
-    const out = await withRun(db, noNotifier, 'collect', async (s) => {
+    const out = await withRun(db, noNotifier, log, 'collect', async (s) => {
       s.jobs = 3;
       return 'v';
     });
@@ -61,13 +63,43 @@ describe('withRun', () => {
     const notifyAdmins = vi.fn(async () => {});
     const err = new Error('boom');
     await expect(
-      withRun(db, { notifyAdmins }, 'collect', async () => {
+      withRun(db, { notifyAdmins }, log, 'collect', async () => {
         throw err;
       }),
     ).rejects.toBe(err);
     const [r] = await db.select().from(runs);
     expect(r).toMatchObject({ ok: false, error: 'boom' });
     expect(notifyAdmins).toHaveBeenCalledWith('🚨 collect failed: boom');
+  });
+});
+
+describe('withRun failure path', () => {
+  it('keeps the original error, partial stats and alert when finishRun fails', async () => {
+    const db = await freshDb();
+    const notifyAdmins = vi.fn(async () => {});
+    const err = new Error('boom');
+    // Break only the failure-path bookkeeping: drop the table after startRun.
+    await expect(
+      withRun(db, { notifyAdmins }, log, 'collect', async (s) => {
+        s.jobs = 2;
+        await db.$client.query('ALTER TABLE runs RENAME TO runs_x');
+        throw err;
+      }),
+    ).rejects.toBe(err);
+    expect(notifyAdmins).toHaveBeenCalledWith('🚨 collect failed: boom');
+    await db.$client.query('ALTER TABLE runs_x RENAME TO runs');
+  });
+
+  it('records partial stats on failure', async () => {
+    const db = await freshDb();
+    await expect(
+      withRun(db, { notifyAdmins: vi.fn() }, log, 'collect', async (s) => {
+        s.jobs = 2;
+        throw new Error('x');
+      }),
+    ).rejects.toThrow('x');
+    const [r] = await db.select().from(runs);
+    expect(r).toMatchObject({ ok: false, stats: { jobs: 2 } });
   });
 });
 
@@ -82,6 +114,7 @@ describe('notify', () => {
       db,
       async (c, text) => void sent.push([c, text]),
       () => t,
+      log,
     );
     expect(await n.notify(uid, 'llm_key', 'a')).toBe(true);
     t = new Date('2026-06-01T15:50:00Z');
@@ -106,6 +139,7 @@ describe('notify', () => {
         sent.push(c);
       },
       () => new Date(),
+      log,
     );
     await expect(n.notifyAdmins('x')).resolves.toBeUndefined();
     expect(sent).toEqual([102]);

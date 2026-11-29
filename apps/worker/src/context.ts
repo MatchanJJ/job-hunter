@@ -16,6 +16,7 @@ export function createContext() {
     db,
     async (chatId, text) => log.info({ chatId, text }, 'telegram stub'),
     () => new Date(),
+    log,
   );
   const fetcher = createPoliteFetcher({
     ...CRAWL_LIMITS,
@@ -23,11 +24,9 @@ export function createContext() {
   });
   const collect = async () => {
     const r = await withLock(db, 'daily', () =>
-      withRun(db, notifier, 'collect', async (stats) => {
-        const s = await runCollect({ db, fetcher, notifier, log });
-        Object.assign(stats, s);
-        return s;
-      }),
+      withRun(db, notifier, log, 'collect', (stats) =>
+        runCollect({ db, fetcher, notifier, log, stats }),
+      ),
     );
     if (r === 'locked') log.warn('collect skipped: lock held');
     return r;

@@ -38,19 +38,21 @@ export async function runCollect(deps: {
   log: Logger;
   keywordCap?: number;
   detailCap?: number;
+  /** Optional sink so partial stats survive a throw. */
+  stats?: Record<string, number>;
 }): Promise<CollectStats> {
   const { db, fetcher, notifier, log } = deps;
   const inputs = await listActiveKeywordInputs(db);
   const runIndex = await countCollectRuns(db);
   const keywords = planKeywords(inputs, deps.keywordCap ?? 25, runIndex);
-  const stats: CollectStats = {
+  const stats = Object.assign(deps.stats ?? {}, {
     keywords: keywords.length,
     searchPages: 0,
     jobsFound: 0,
     newJobs: 0,
     detailsFetched: 0,
     detailsPending: 0,
-  };
+  }) as CollectStats;
   log.info({ keywords: keywords.length }, 'collect start');
 
   let blocked: number | undefined;

@@ -1,3 +1,4 @@
+import type { Logger } from '@jh/core';
 import {
   claimNotice,
   getActiveChatId,
@@ -24,6 +25,7 @@ export function createNotifier(
   db: Db,
   sendMessage: (chatId: number, text: string) => Promise<void>,
   now: () => Date,
+  log: Logger,
 ): Notifier {
   return {
     async notify(userId, kind, text) {
@@ -38,7 +40,10 @@ export function createNotifier(
     async notifyAdmins(text) {
       try {
         for (const chatId of await listAdminChatIds(db))
-          await sendMessage(chatId, text).catch(() => undefined);
+          await sendMessage(chatId, text).catch(() =>
+            // No error text: it can echo the bot token or message body.
+            log.warn({ chatId }, 'admin alert send failed'),
+          );
       } catch {
         // alerting must never break the caller
       }

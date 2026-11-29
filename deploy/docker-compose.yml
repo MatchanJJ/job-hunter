@@ -1,0 +1,11 @@
+services:
+  worker:
+    image: ghcr.io/matchanjj/job-hunter-worker:latest
+    restart: unless-stopped
+    mem_limit: 384m
+    env_file: .env
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'

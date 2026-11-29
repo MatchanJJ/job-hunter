@@ -52,6 +52,16 @@ describe('secretbox', () => {
     ).toThrow(SecretDecryptError);
   });
 
+  it('truncated auth tag throws', () => {
+    const kr = ring(1);
+    const { ciphertext, keyVersion } = encryptSecret('secret', kr);
+    const [iv, tag, data] = ciphertext.split('.');
+    const short = Buffer.from(tag!, 'base64').subarray(0, 4).toString('base64');
+    expect(() =>
+      decryptSecret(`${iv}.${short}.${data}`, keyVersion, kr),
+    ).toThrow(SecretDecryptError);
+  });
+
   it('unknown version throws', () => {
     const kr = ring(1);
     const { ciphertext } = encryptSecret('x', kr);

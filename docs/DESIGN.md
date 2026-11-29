@@ -58,6 +58,8 @@ By Mark:
 - OnlineJobs.ph is the only source.
 - Users bring their own LLM keys.
 - Build approach 2 (rewrite as code).
+- Admin sees status only, never anyone's profile, matches or decisions.
+- Mark's existing history is imported at cutover.
 
 Claude's calls (Mark can overturn any):
 - **Monorepo** `MatchanJJ/job-hunter` (pnpm workspaces): `apps/web`, `apps/worker`, `packages/db` (Drizzle schema + migrations), `packages/core` (parsers, scoring prompt, formatters, crypto).

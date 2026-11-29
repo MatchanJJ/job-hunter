@@ -31,7 +31,7 @@ Browser ──HTTPS──► apps/web (Next.js on Vercel) ──SQL──► Neo
 | Monorepo | pnpm workspaces |
 | Web | Next.js App Router (current stable at scaffold), React Server Components + Server Actions, Tailwind CSS |
 | Auth | `arctic` (Google OAuth 2.0 + PKCE), `jose` (HS256 session JWT in an httpOnly cookie) |
-| DB | Neon Postgres 16+, Drizzle ORM + drizzle-kit migrations, `@neondatabase/serverless` driver |
+| DB | Neon Postgres 16+, Drizzle ORM + drizzle-kit migrations, `pg` (node-postgres) driver via `drizzle-orm/node-postgres`, so the same client works against Neon and the plain Postgres used in tests |
 | Validation | `zod` (forms, env, LLM output) |
 | Worker scheduler | `node-cron` with `timezone: 'Asia/Manila'` |
 | Telegram | `grammy` + `@grammyjs/auto-retry` + `@grammyjs/transformer-throttler` |

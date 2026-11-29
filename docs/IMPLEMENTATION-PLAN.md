@@ -6,13 +6,13 @@
 
 **Architecture:** A pnpm TypeScript monorepo. `apps/web` (Next.js on Vercel) handles sign-in, onboarding, settings and admin. `apps/worker` (Node in Docker on the Azure VM) runs the scheduled crawl, scoring, alerts, digests, sheet sync and a long-polling bot. They share Neon Postgres and never call each other. Pure logic lives in `packages/core`, and schema plus queries live in `packages/db`.
 
-**Tech Stack:** Node 22 LTS, TypeScript (strict), pnpm workspaces, Next.js App Router, Tailwind, `arctic`, `jose`, Drizzle ORM + drizzle-kit, `@neondatabase/serverless`, `zod`, `node-cron`, `grammy` (+ auto-retry, throttler), `googleapis`, `pino`, `vitest`, GitHub Actions, Docker, GHCR.
+**Tech Stack:** Node 22 LTS, TypeScript (strict), pnpm workspaces, Next.js App Router, Tailwind, `arctic`, `jose`, Drizzle ORM + drizzle-kit, `pg` (node-postgres), `zod`, `node-cron`, `grammy` (+ auto-retry, throttler), `googleapis`, `pino`, `vitest`, GitHub Actions, Docker, GHCR.
 
 **Spec:** `docs/DESIGN.md` (approved design) and `docs/TRD.md` (technical detail). Also read `docs/PRD.md` (FR-/NFR- IDs), `docs/APP-FLOW.md`, `docs/DESIGN-BRIEF.md` (copy and visuals) and `docs/DATABASE-SCHEMA.md` (DDL the Drizzle schema must produce).
 
 ## Global Constraints
 
-- Node 22 LTS, TypeScript `strict: true`, pnpm workspaces. No other package manager.
+- Node 22 LTS, TypeScript 6.0.x `strict: true` (typescript-eslint doesn't support 7.x yet), pnpm workspaces. No other package manager.
 - Schedules run in `Asia/Manila`. The DB stores `timestamptz` (UTC). User-facing times are Asia/Manila, 12-hour ("8 AM").
 - OnlineJobs.ph: **≥ 5,000 ms between requests process-wide**, ≤ 25 keywords and ≤ 150 detail fetches per collect, logged out, no cookies, UA from `CRAWL_USER_AGENT`, 30 s timeout, 3 tries with 10 s backoff.
 - Google scopes are exactly `openid email profile https://www.googleapis.com/auth/drive.file`. The OAuth app is External and **In production**.
@@ -40,7 +40,7 @@
 ### Task 1: Monorepo, tooling and CI
 
 **Files:**
-- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`, `vitest.workspace.ts`, `.gitignore`, `.env.example`, `README.md`
+- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`, `vitest.config.ts` (root, using `test.projects`; Vitest 4+ dropped workspace files), `.gitignore`, `.env.example`, `README.md`
 - Create: `packages/core/{package.json,tsconfig.json,src/index.ts}`, `packages/db/{package.json,tsconfig.json,src/index.ts}`, `apps/worker/{package.json,tsconfig.json,src/index.ts}`
 - Create: `.github/workflows/ci.yml`
 - Create: `docs/` (copy the seven docs in)
@@ -111,7 +111,7 @@
 - Produces:
   - `createDb(url: string): Db` (Drizzle instance) and `type Db`
   - Table exports `users, inviteCodes, googleConnections, llmKeys, telegramLinks, linkTokens, profiles, jobs, userJobs, notices, runs`, plus the view `adminUserStatus`
-  - Test helper `freshDb(): Promise<Db>`, which creates a unique schema, runs the migrations and returns a db bound to it
+  - Test helper `freshDb(): Promise<Db>`, which creates a unique database, runs the migrations and returns a db bound to it (drizzle-kit hard-codes `"public".` in its SQL, so a per-test schema wouldn't isolate)
 
 - [ ] **Step 1:** Write tests:
   - `migrations apply on empty db`

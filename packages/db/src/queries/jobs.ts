@@ -82,3 +82,11 @@ export async function countCollectRuns(db: Db): Promise<number> {
     .where(and(eq(runs.stage, 'collect'), eq(runs.ok, true)));
   return r?.n ?? 0;
 }
+
+export async function countPendingDetails(db: Db): Promise<number> {
+  const [r] = await db
+    .select({ n: count() })
+    .from(jobs)
+    .where(eq(jobs.detailStatus, 'pending'));
+  return r?.n ?? 0;
+}

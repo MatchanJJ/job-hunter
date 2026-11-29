@@ -139,8 +139,9 @@ export async function runScore(deps: ScoreDeps): Promise<{
           break;
         } catch (err) {
           if (err instanceof SecretDecryptError) {
+            // Config problem (keyring typo/rotation), not a bad key: skip it this run, leave its status alone.
             dead.add(key.id);
-            await setKeyStatus(db, key.id, 'invalid', 'decrypt_failed');
+            totals.decryptFailed++;
             log.error({ keyId: key.id }, 'key decrypt failed');
           } else if (err instanceof LlmError) {
             if (err.kind === 'invalid' || err.kind === 'rate_limited') {
@@ -212,5 +213,9 @@ export async function runScore(deps: ScoreDeps): Promise<{
       worker,
     ),
   );
+  if (totals.decryptFailed > 0)
+    await deps.notifier.notifyAdmins(
+      `🚨 score: ${totals.decryptFailed} stored keys could not be decrypted — check ENCRYPTION_KEYS on the worker`,
+    );
   return totals;
 }

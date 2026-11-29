@@ -457,9 +457,9 @@ describe('runScore', () => {
     expect(max).toBe(5);
   });
 
-  it('decrypt failure marks the key invalid and falls back', async () => {
+  it('decrypt failure leaves the key unchanged, falls back and alerts admins once', async () => {
     const db = await freshDb();
-    await seedJobs(db, 2);
+    await seedJobs(db, 12);
     const uid = await seedUser(db, 1, [
       { ...G('key-a'), ring: ring() },
       M('key-b'),
@@ -468,13 +468,17 @@ describe('runScore', () => {
     const llm = fakeLlm(clock);
     const d = deps(db, llm, clock);
     const r = await runScore(d);
-    expect(llm.calls.map((c) => c.apiKey)).toEqual(['key-b']);
-    expect(r.scored).toBe(2);
+    expect(llm.calls.every((c) => c.apiKey === 'key-b')).toBe(true);
+    expect(r).toMatchObject({ scored: 12, decryptFailed: 1 });
     const [k] = await db
       .select()
       .from(llmKeys)
       .where(and(eq(llmKeys.userId, uid), eq(llmKeys.priority, 1)));
-    expect(k).toMatchObject({ status: 'invalid', lastError: 'decrypt_failed' });
+    expect(k).toMatchObject({ status: 'ok', lastError: null });
+    expect(d.notifier.notifyAdmins).toHaveBeenCalledTimes(1);
+    expect(d.notifier.notifyAdmins).toHaveBeenCalledWith(
+      '🚨 score: 1 stored keys could not be decrypted — check ENCRYPTION_KEYS on the worker',
+    );
   });
 });
 

@@ -1,0 +1,605 @@
+{
+  "name": "WF2 — Enrich & Score",
+  "nodes": [
+    {
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<redacted:sheet_id>",
+          "cachedResultName": "Job Hunter"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "803617234",
+          "cachedResultName": "config"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Read Feedback",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<redacted:sheet_id>",
+          "cachedResultName": "Job Hunter"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "957041570",
+          "cachedResultName": "jobs"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Restore Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Start').all();"
+      }
+    },
+    {
+      "name": "Fetch Job Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          },
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Extract Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const jobs = $('Restore Jobs').all();\n\nconst toText = html => String(html || '')\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<br\\s*\\/?>|<\\/(p|div|li|h\\d|tr|dt|dd)>/gi, '\\n')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;/g, \"'\").replace(/&quot;/g, '\"').replace(/&#60;/g, '<').replace(/&#62;/g, '>').replace(/&times;/g, '')\n  .replace(/[ \\t]+/g, ' ')\n  .replace(/\\n\\s*\\n+/g, '\\n')\n  .trim();\n\n// Pulls the value that follows a label such as TYPE OF WORK. Adjust labels if the site changes.\nconst grab = (text, label) => {\n  const m = text.match(new RegExp(`(?:${label})\\\\s*:?\\\\s*\\\\n?\\\\s*([^\\\\n]{1,80})`, 'i'));\n  return m ? m[1].trim() : '';\n};\n\nreturn $input.all().map((item, i) => {\n  const job = jobs[i] ? jobs[i].json : {};\n  const html = typeof item.json.data === 'string' ? item.json.data : '';\n  const text = toText(html);\n  const h1 = (html.match(/<h1[^>]*>([\\s\\S]*?)<\\/h1>/i) || [])[1];\n  const employment_type = grab(text, 'TYPE OF WORK');\n  const salary = grab(text, 'WAGE \\\\/ SALARY|SALARY');\n  const hours_per_week = grab(text, 'HOURS PER WEEK');\n  // The posting sits between JOB OVERVIEW and the site footer (VIEW OTHER JOB POSTS / SHARE THIS POST)\n  const ov = text.indexOf('JOB OVERVIEW');\n  let body = ov >= 0 ? text.slice(ov + 'JOB OVERVIEW'.length) : text;\n  const end = body.search(/VIEW OTHER JOB POSTS|SHARE THIS POST/);\n  if (end > 0) body = body.slice(0, end);\n  body = body.trim();\n  const header = html ? `Type of work: ${employment_type || '?'}\\nSalary: ${salary || '?'}\\nHours per week: ${hours_per_week || '?'}\\n\\n` : '';\n  return { json: {\n    ...job,\n    title: h1 ? toText(h1) : job.title,\n    employment_type,\n    salary,\n    hours_per_week,\n    description: body.slice(0, 1500),\n    page_text: html ? (header + body).slice(0, 6000) : '',\n    fetch_failed: !html,\n    status: 'enriched',\n    updated_at: $now.toISO(),\n  }};\n});"
+      }
+    },
+    {
+      "name": "Score Job",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "hasOutputParser": true,
+        "batching": {
+          "batchSize": 1,
+          "delayBetweenBatches": 0
+        },
+        "text": "=You screen remote job posts for one candidate. Be strict and realistic. Score EVERY job below independently. Keep your answer short.\n\nCANDIDATE PROFILE\n{{ ($(\"Read Config\").all().find(r => r.json.key === \"profile\") || { json: { value: \"\" } }).json.value || \"(no profile set)\" }}\n\nRECENT DECISIONS BY THE CANDIDATE (learn their taste from these)\nApplied: {{ $(\"Read Feedback\").all().filter(r => r.json.status === \"applied\").slice(-10).map(r => r.json.title).join(\"; \") || \"none yet\" }}\nSkipped: {{ $(\"Read Feedback\").all().filter(r => r.json.status === \"skipped\").slice(-10).map(r => r.json.title).join(\"; \") || \"none yet\" }}\n\nSCORING (total 100)\n- Skills match with the candidate stack: 40\n- Schedule fits the candidate's stated availability, judged only against what the profile says: 15\n- Level fits (intern, entry, junior; not senior-only or 3+ years required): 30\n- Legitimacy (clear duties, real company, how applications are handled): 15. Low pay is not a penalty; the candidate values experience over pay.\n\nRole types listed under \"Not interested in\" in the profile must score below 30.\nfit = strong if score >= 75, possible if 50-74, weak if below 50.\nreasons: one or two short sentences naming the matching or missing skills.\nred_flags: unpaid trials, asks the applicant to pay, vague duties, off-platform payment requests, requests for personal financial or ID details before hiring. Empty string if none.\nskills: at most 6 key required skills.\n\nReturn only {\"results\": [...]} with exactly one entry per job, copying each job_id exactly as given. If there are no jobs, return {\"results\": []}.\n\nJOBS ({{ $json.count }})\n{{ $json.jobs_text }}",
+        "needsFallback": true
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1240,
+        220
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite-preview",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 32768
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Score Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1420,
+        220
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"job_id\": { \"type\": \"string\" },\n          \"score\": { \"type\": \"integer\", \"minimum\": 0, \"maximum\": 100 },\n          \"fit\": { \"type\": \"string\", \"enum\": [\"strong\", \"possible\", \"weak\"] },\n          \"reasons\": { \"type\": \"string\" },\n          \"red_flags\": { \"type\": \"string\" },\n          \"skills\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } }\n        },\n        \"required\": [\"job_id\", \"score\", \"fit\", \"reasons\"]\n      }\n    }\n  },\n  \"required\": [\"results\"]\n}"
+      }
+    },
+    {
+      "name": "Merge Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Map AI results (several jobs per request) back onto every job by job_id\nconst jobs = $('Prefilter').all().map(i => i.json);\nconst byId = {};\nconst errors = [];\nfor (const it of $input.all()) {\n  const r = it.json && it.json.output && it.json.output.results;\n  if (Array.isArray(r)) r.forEach(x => { if (x && x.job_id) byId[String(x.job_id).trim()] = x; });\n  else if (it.json && it.json.error) errors.push(String(it.json.error));\n}\nconst err = errors[0] || 'no result returned for this job';\n\nreturn jobs.map(j => {\n  const { page_text, fetch_failed, auto_score, auto_reason, ...job } = j;\n  const ai = auto_score !== undefined\n    ? { score: auto_score, fit: 'weak', reasons: auto_reason }\n    : (byId[j.job_id] || {});\n  const scored = typeof ai.score === 'number';\n  return { json: {\n    ...job,\n    employment_type: job.employment_type || ai.employment_type || '',\n    salary: job.salary || ai.salary || '',\n    hours_per_week: job.hours_per_week || ai.hours_per_week || '',\n    skills: Array.isArray(ai.skills) ? ai.skills.join(', ') : '',\n    score: scored ? ai.score : '',\n    fit: ai.fit || '',\n    reasons: ai.reasons || (scored ? '' : `Not scored yet: ${err.slice(0, 120)}. Will retry next run.`),\n    red_flags: ai.red_flags || '',\n    // Unscored jobs go back to 'new' so WF1 picks them up again as backlog\n    status: scored ? 'scored' : 'new',\n    updated_at: $now.toISO(),\n  }};\n});"
+      }
+    },
+    {
+      "name": "Update Job Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<redacted:sheet_id>",
+          "cachedResultName": "Job Hunter"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "957041570",
+          "cachedResultName": "jobs"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "job_id"
+          ],
+          "schema": [
+            {
+              "id": "job_id"
+            },
+            {
+              "id": "title"
+            },
+            {
+              "id": "employment_type"
+            },
+            {
+              "id": "salary"
+            },
+            {
+              "id": "hours_per_week"
+            },
+            {
+              "id": "skills"
+            },
+            {
+              "id": "description"
+            },
+            {
+              "id": "score"
+            },
+            {
+              "id": "fit"
+            },
+            {
+              "id": "reasons"
+            },
+            {
+              "id": "red_flags"
+            },
+            {
+              "id": "status"
+            },
+            {
+              "id": "updated_at"
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Call Alerts",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<redacted:id>",
+          "cachedResultName": "WF3 — Alerts"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "disabled": false
+    },
+    {
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## WF2 — Enrich & Score\nCalled by WF1 with new jobs. Fetches each job page (5 s apart), extracts details, scores it with Gemini against the `profile` in the config tab and your recent Applied/Skipped choices, writes the row, then hands scored jobs to WF3 for alerts.\n\nIf Extract Details misses salary/hours, open one job page and adjust the labels in its `grab(...)` lines.",
+        "color": 5,
+        "width": 816,
+        "height": 224
+      }
+    },
+    {
+      "name": "Loop Jobs",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1210,
+        160
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "name": "Wait 45s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        260
+      ],
+      "parameters": {
+        "amount": 45,
+        "resume": "timeInterval",
+        "unit": "seconds"
+      },
+      "webhookId": "<redacted:id>"
+    },
+    {
+      "name": "Prefilter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Titles that match the profile's 'not interested' list are scored without using a Gemini request\nconst skip = /\\b(sales|cold call(ing|er)?|appointment setter|telemarket\\w*|customer (service|support|care)|call cent(er|re)|graphic designer|video editor|photo editor|illustrator|voice ?(actor|over))\\b/i;\n\nreturn $input.all().map(item => {\n  const j = item.json;\n  const m = String(j.title || '').match(skip);\n  return { json: m\n    ? { ...j, auto_score: 10, auto_reason: `Auto-filtered by title: \"${m[0]}\" roles are on your not-interested list.` }\n    : j };\n});",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "name": "Build Batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        380
+      ],
+      "parameters": {
+        "jsCode": "// Pack the jobs that still need AI into groups, one Gemini request per group\nconst SIZE = 6;\nconst todo = $input.all().map(i => i.json).filter(j => j.auto_score === undefined);\n\nconst batches = [];\nfor (let i = 0; i < todo.length; i += SIZE) {\n  const group = todo.slice(i, i + SIZE);\n  const jobs_text = group.map((j, n) =>\n    `### JOB ${n + 1}\\njob_id: ${j.job_id}\\nTitle: ${j.title}\\nURL: ${j.url}\\n${(j.page_text || '(page could not be fetched; judge from the title only and keep the score low)').slice(0, 2500)}`\n  ).join('\\n\\n');\n  batches.push({ json: { job_ids: group.map(j => j.job_id), count: group.length, jobs_text } });\n}\n\n// Always emit one item so the run reaches Merge Score even when every job was pre-filtered\nreturn batches.length ? batches : [{ json: { job_ids: [], count: 0, jobs_text: '(no jobs)' } }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "name": "Groq Fallback",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1330,
+        340
+      ],
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 8192,
+          "temperature": 0.2
+        }
+      },
+      "credentials": {
+        "groqApi": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Read Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Feedback": {
+      "main": [
+        [
+          {
+            "node": "Restore Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Jobs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Job Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Job Page": {
+      "main": [
+        [
+          {
+            "node": "Extract Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Score Job",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Score Job",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Score": {
+      "main": [
+        [
+          {
+            "node": "Update Job Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Call Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Jobs": {
+      "main": [
+        [
+          {
+            "node": "Merge Score",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Score Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Job": {
+      "main": [
+        [
+          {
+            "node": "Wait 45s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Details": {
+      "main": [
+        [
+          {
+            "node": "Prefilter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prefilter": {
+      "main": [
+        [
+          {
+            "node": "Build Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Batches": {
+      "main": [
+        [
+          {
+            "node": "Loop Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Fallback": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Score Job",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait 45s": {
+      "main": [
+        [
+          {
+            "node": "Loop Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "<redacted:id>"
+  }
+}

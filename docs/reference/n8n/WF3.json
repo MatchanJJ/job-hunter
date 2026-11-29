@@ -1,0 +1,312 @@
+{
+  "name": "WF3 — Alerts",
+  "nodes": [
+    {
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<redacted:sheet_id>",
+          "cachedResultName": "Job Hunter"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "803617234",
+          "cachedResultName": "config"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Restore Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Start').all();"
+      }
+    },
+    {
+      "name": "Is Strong Match",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Number($json.score) || 0 }}",
+              "rightValue": "={{ Number(($(\"Read Config\").all().find(r => r.json.key === \"min_score\") || { json: { value: 75 } }).json.value) || 75 }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true
+      }
+    },
+    {
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst j = $json;\nconst meta = [j.employment_type, j.salary, j.hours_per_week && `${j.hours_per_week} h/wk`].filter(Boolean).map(esc).join(' · ');\nconst lines = [\n  `<b>${esc(j.title)}</b>`,\n  `Score ${j.score} · ${esc(j.fit)}`,\n  meta,\n  esc(j.reasons),\n  j.red_flags ? `Red flags: ${esc(j.red_flags)}` : '',\n  `<a href=\"${j.url}\">Open listing</a>`,\n].filter(Boolean);\nreturn { json: { ...j, text: lines.join('\\n') } };"
+      }
+    },
+    {
+      "name": "Send Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $(\"Read Config\").all().find(r => r.json.key === \"telegram_chat_id\").json.value }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Applied",
+                    "additionalFields": {
+                      "callback_data": "=applied:{{ $json.job_id }}"
+                    }
+                  },
+                  {
+                    "text": "Save",
+                    "additionalFields": {
+                      "callback_data": "=saved:{{ $json.job_id }}"
+                    }
+                  },
+                  {
+                    "text": "Skip",
+                    "additionalFields": {
+                      "callback_data": "=skipped:{{ $json.job_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "webhookId": "<redacted:id>",
+      "credentials": {
+        "telegramApi": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Mark Alerted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<redacted:sheet_id>",
+          "cachedResultName": "Job Hunter"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "957041570",
+          "cachedResultName": "jobs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_id": "={{ $(\"Format Alert\").item.json.job_id }}",
+            "status": "alerted",
+            "alerted_at": "={{ $now.toISO() }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "job_id"
+          ],
+          "schema": [
+            {
+              "id": "job_id"
+            },
+            {
+              "id": "status"
+            },
+            {
+              "id": "alerted_at"
+            },
+            {
+              "id": "updated_at"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<redacted:credential>",
+          "name": "<redacted:credential>"
+        }
+      }
+    },
+    {
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## WF3 — Alerts\nCalled by WF2 with scored jobs. Sends jobs scoring at or above config `min_score` to Telegram with Applied / Save / Skip buttons, then marks them `alerted`.\n\nSetup: pick the Telegram credential in **Send Alert** and fill `telegram_chat_id` in the config tab.",
+        "color": 4,
+        "width": 1488,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Restore Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Jobs": {
+      "main": [
+        [
+          {
+            "node": "Is Strong Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Strong Match": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Alert": {
+      "main": [
+        [
+          {
+            "node": "Mark Alerted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "<redacted:id>"
+  }
+}

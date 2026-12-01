@@ -1,10 +1,10 @@
 import { getGoogleConnection } from '@jh/db';
 import { getDb } from '@/lib/db';
-import { requireUser } from '@/lib/session';
+import { guardStep } from '@/lib/step';
 import { SheetForm } from './SheetForm';
 
 export default async function SheetStep() {
-  const { uid } = await requireUser();
+  const { uid } = await guardStep('sheet');
   const conn = await getGoogleConnection(getDb(), uid);
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">

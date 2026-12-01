@@ -1,6 +1,17 @@
 import type { OnboardingStep } from '@jh/db';
 
-const ORDER: string[] = ['key', 'profile', 'sheet', 'telegram', 'done'];
+const ORDER = [
+  'key',
+  'profile',
+  'sheet',
+  'telegram',
+  'done',
+] as const satisfies readonly OnboardingStep[];
+// A renamed or added step must be listed here, or this stops compiling.
+const _complete: Record<OnboardingStep, true> = Object.fromEntries(
+  ORDER.map((s) => [s, true]),
+) as Record<(typeof ORDER)[number], true>;
+void _complete;
 
 /** Where to send a user who opened /onboarding/<urlStep>, or null to allow it. */
 export function onboardingRedirect(
@@ -11,7 +22,7 @@ export function onboardingRedirect(
     // Settings links to /onboarding/telegram to re-link, so that stays open.
     return urlStep === 'done' || urlStep === 'telegram' ? null : '/settings';
   // Unknown segments sort last, so they land on the user's own step too.
-  const at = ORDER.indexOf(urlStep);
+  const at = (ORDER as readonly string[]).indexOf(urlStep);
   return at === -1 || at > ORDER.indexOf(step) ? `/onboarding/${step}` : null;
 }
 

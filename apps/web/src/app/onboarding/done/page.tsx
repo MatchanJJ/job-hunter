@@ -1,10 +1,10 @@
 import { getGoogleConnection } from '@jh/db';
 import Link from 'next/link';
 import { getDb } from '@/lib/db';
-import { requireUser } from '@/lib/session';
+import { guardStep } from '@/lib/step';
 
 export default async function Done() {
-  const { uid } = await requireUser();
+  const { uid } = await guardStep('done');
   const conn = await getGoogleConnection(getDb(), uid);
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">

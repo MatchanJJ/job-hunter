@@ -302,7 +302,9 @@ describe('runScore', () => {
     const db = await freshDb();
     await seedJobs(db, 3);
     await seedUser(db, 1, [G('key-a')], true);
-    const send = vi.fn(async () => {});
+    const send = vi.fn<(chat: number, text: string) => Promise<void>>(
+      async () => {},
+    );
     const notifier = createNotifier(db, send, () => new Date(), log);
     const clock = { t: 0 };
     const llm = fakeLlm(clock, () => {

@@ -3,7 +3,7 @@ import { getSettingsView } from '@jh/db';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getDb } from '@/lib/db';
-import { requireUser } from '@/lib/session';
+import { guardStep } from '@/lib/step';
 import { ProfileForm } from '../onboarding/profile/ProfileForm';
 import { reconnectGoogle, setPaused } from './actions';
 import { CreateSheetButton, DeleteAccount, KeyRow } from './SettingsControls';
@@ -57,7 +57,7 @@ const secondary =
   'border-line inline-flex h-10 items-center rounded-[10px] border px-3 text-sm font-medium';
 
 export default async function Settings() {
-  const { uid } = await requireUser();
+  const { uid } = await guardStep('settings');
   const v = await getSettingsView(getDb(), uid);
   const [k1, k2] = v.keys;
   const other = k1?.provider === 'gemini' ? 'groq' : 'gemini';

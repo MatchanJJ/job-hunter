@@ -1,8 +1,8 @@
-import { requireUser } from '@/lib/session';
+import { guardStep } from '@/lib/step';
 import { KeyForm } from './KeyForm';
 
 export default async function KeyStep() {
-  await requireUser();
+  await guardStep('key');
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">
       <p className="text-muted text-sm">Step 1 of 4</p>

@@ -1,11 +1,11 @@
 import { PROFILE_TEMPLATE } from '@jh/core';
 import { getProfile } from '@jh/db';
 import { getDb } from '@/lib/db';
-import { requireUser } from '@/lib/session';
+import { guardStep } from '@/lib/step';
 import { ProfileForm } from './ProfileForm';
 
 export default async function ProfileStep() {
-  const { uid } = await requireUser();
+  const { uid } = await guardStep('profile');
   const saved = await getProfile(getDb(), uid);
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">

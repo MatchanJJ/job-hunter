@@ -18,7 +18,7 @@ import {
   setGoogleStatus,
   type Db,
 } from '@jh/db';
-import type { Notifier } from '../lib/notify';
+import { manilaDayStart, type Notifier } from '../lib/notify';
 
 export type SheetSyncDeps = {
   db: Db;
@@ -32,6 +32,9 @@ export type SheetSyncDeps = {
   notifier: Pick<Notifier, 'notify' | 'notifyAdmins'>;
   log: Logger;
   appUrl: string;
+  /** alert key -> Manila day start (ms) it last fired; owned by the caller so it outlives a run. */
+  alerted: Map<string, number>;
+  now?: () => number;
 };
 
 class SheetGone extends Error {}
@@ -39,12 +42,19 @@ class SheetGone extends Error {}
 /** TRD §7.6: push each user's changed rows to their sheet; one user's failure never stops the rest. */
 export async function runSheetSync(
   deps: SheetSyncDeps,
-): Promise<{ users: number; rows: number }> {
+): Promise<{ users: number; rows: number; failed: number }> {
   const { db, log, google } = deps;
   const settings = `${escapeHtml(deps.appUrl)}/settings`;
   const list = await listSheetSyncUsers(db);
   let synced = 0;
   let decryptFailed = 0;
+  let failed = 0;
+  const today = manilaDayStart(new Date((deps.now ?? Date.now)())).getTime();
+  const alertDaily = async (key: string, text: string) => {
+    if (deps.alerted.get(key) === today) return;
+    deps.alerted.set(key, today);
+    await deps.notifier.notifyAdmins(text);
+  };
 
   for (const u of list) {
     try {
@@ -74,30 +84,50 @@ export async function runSheetSync(
         try {
           await fn();
         } catch (e) {
+          const status = googleErrorStatus(e);
+          // Only 400/403 can mean "no such file" besides 404; 429/5xx are transient.
           const gone =
-            googleErrorStatus(e) === 404 ||
-            !(await client.exists(u.sheetId).catch(() => true));
+            status === 404 ||
+            ((status === 400 || status === 403) &&
+              !(await client.exists(u.sheetId).catch(() => true)));
           throw gone ? new SheetGone() : e;
         }
       };
 
-      const toUpdate = rows.filter((r) => r.sheetRow !== null);
+      const written = rows.filter((r) => r.sheetRow !== null);
       const toAppend = rows.filter((r) => r.sheetRow === null);
-      if (toUpdate.length) {
-        await write(() =>
-          client.update(
-            u.sheetId,
-            toUpdate.map((r) => ({
-              row: r.sheetRow!,
-              values: toSheetRow(r.job, r.uj),
+      if (written.length) {
+        // Users sort and delete lines, so find each Job ID's current line.
+        let ids: string[] = [];
+        await write(async () => {
+          ids = await client.readIds(u.sheetId);
+        });
+        const line = new Map<string, number>();
+        ids.forEach((id, i) => {
+          if (id && !line.has(id)) line.set(id, i + 2);
+        });
+        const toUpdate = written.filter((r) => line.has(r.jobId));
+        toAppend.push(...written.filter((r) => !line.has(r.jobId)));
+        if (toUpdate.length) {
+          await write(() =>
+            client.update(
+              u.sheetId,
+              toUpdate.map((r) => ({
+                row: line.get(r.jobId)!,
+                values: toSheetRow(r.job, r.uj),
+              })),
+            ),
+          );
+          synced += await markSynced(
+            db,
+            u.userId,
+            toUpdate.map(({ jobId, version }) => ({
+              jobId,
+              version,
+              sheetRow: line.get(jobId)!,
             })),
-          ),
-        );
-        synced += await markSynced(
-          db,
-          u.userId,
-          toUpdate.map(({ jobId, version }) => ({ jobId, version })),
-        );
+          );
+        }
       }
       if (toAppend.length) {
         // First sync or after a reset: a reused sheet still holds the old rows.
@@ -137,6 +167,7 @@ export async function runSheetSync(
             `Your Job Hunter sheet is gone. Reconnect to make a new one: ${settings}`,
           );
         } else {
+          failed++;
           // Safe fields only: Google and Drizzle errors can carry tokens, URLs or row data.
           log.warn(
             {
@@ -156,8 +187,14 @@ export async function runSheetSync(
     }
   }
   if (decryptFailed > 0)
-    await deps.notifier.notifyAdmins(
+    await alertDaily(
+      'decrypt',
       `🚨 sheet_sync: ${decryptFailed} Google tokens could not be decrypted — check ENCRYPTION_KEYS on the worker`,
     );
-  return { users: list.length, rows: synced };
+  if (failed > 0)
+    await alertDaily(
+      'failed',
+      `🚨 sheet_sync: ${failed} users failed to sync — check the worker logs`,
+    );
+  return { users: list.length, rows: synced, failed };
 }

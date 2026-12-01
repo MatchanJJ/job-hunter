@@ -55,6 +55,7 @@ export function createContext() {
     userAgent: env.CRAWL_USER_AGENT,
   });
   const keyring = parseKeyring(env.ENCRYPTION_KEYS);
+  const sheetAlerts = new Map<string, number>(); // daily admin-alert throttle for sheet sync
   const stage = {
     expire: () => withRun(db, notifier, log, 'expire', () => runExpire({ db })),
     collect: () =>
@@ -113,6 +114,7 @@ export function createContext() {
             notifier,
             log,
             appUrl: env.APP_URL,
+            alerted: sheetAlerts,
             google: {
               clientId: env.GOOGLE_CLIENT_ID,
               clientSecret: env.GOOGLE_CLIENT_SECRET,

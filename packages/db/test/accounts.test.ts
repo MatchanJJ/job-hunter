@@ -51,7 +51,8 @@ describe('accounts', () => {
     await db
       .insert(telegramLinks)
       .values({ userId: id, chatId: 1, tgUserId: 1, status: 'blocked' });
-    expect(await getOnboardingStep(db, id)).toBe('telegram');
+    // A blocked link still counts: Settings must stay reachable to re-link.
+    expect(await getOnboardingStep(db, id)).toBe('done');
     await db
       .update(telegramLinks)
       .set({ status: 'active' })

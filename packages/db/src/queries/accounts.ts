@@ -29,7 +29,7 @@ export async function getOnboardingStep(
       key: sql<boolean>`EXISTS (SELECT 1 FROM ${llmKeys} WHERE ${llmKeys.userId} = ${users.id})`,
       profile: present(profiles.userId),
       sheet: present(googleConnections.sheetId),
-      telegram: sql<boolean>`${telegramLinks.status} IS NOT DISTINCT FROM 'active'`,
+      telegram: present(telegramLinks.userId),
     })
     .from(users)
     .leftJoin(profiles, eq(profiles.userId, users.id))

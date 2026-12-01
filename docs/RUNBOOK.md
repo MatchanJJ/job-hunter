@@ -22,7 +22,7 @@ This covers inviting people, running the pilot, moving off n8n, and rolling back
 
    ```sql
    select (select finished_at from runs where stage = 'alert' order by started_at desc limit 1)
-        - (select started_at from runs where stage = 'collect' order by started_at desc limit 1) as chain;
+        - (select started_at from runs where stage = 'expire' order by started_at desc limit 1) as chain;
    ```
 
    Scoring runs 5 users at a time with each key's requests 45 s apart, so the chain grows with the number of users. For the pilot (3–5 users) this is fine. **Before inviting the rest of the class (step 5), check this again with the pilot running.** If `chain` is over about 40 minutes, ask Claude to raise the scoring concurrency before more people join.
@@ -61,22 +61,26 @@ This covers inviting people, running the pilot, moving off n8n, and rolling back
 
 Do this right after a successful 08:00 run, so the next day's alerts start clean. Imported jobs that were scored in the last 10 days and never alerted can still get one alert at the next 08:00 run.
 
-1. In your **old** n8n sheet: **File → Download → Comma-separated values**, with the `jobs` tab open. Save it as `jobs.csv` somewhere outside the repo, for example `$HOME\Documents\jobs.csv`.
-2. From a local checkout, in **PowerShell**, dry run first:
+1. In n8n, **deactivate** WF0–WF5, so nothing changes in the old sheet while you export. Leave the container for a week as your rollback (§4).
+2. In your **old** n8n sheet: **File → Download → Comma-separated values**, with the `jobs` tab open. Save it as `jobs.csv` somewhere outside the repo, for example `$HOME\Documents\jobs.csv`.
+3. From a local checkout, in **PowerShell**, dry run first:
 
    ```powershell
    $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
    pnpm tsx scripts/import-n8n-history.ts --user <your-email> --csv "$HOME\Documents\jobs.csv" --dry-run
    ```
 
-   It prints counts only: jobs to insert, jobs already there, rows to write, rows kept, rows skipped. The totals should add up to the number of rows in the CSV (minus the header). A large "skipped" count means the CSV's columns don't match. Stop and tell Claude.
+   It prints counts only, never job contents. If a column it needs is missing from the CSV, it stops and names the missing headers: tell Claude. Two checks:
+   - jobs inserted + jobs already there + skipped = the number of data rows in the CSV (fewer if the same job appears twice);
+   - rows written + rows kept + job-only rows = the rows that weren't skipped. Job-only rows are the old `new`/`enriched` ones, which never got a score.
 
-3. Run it for real (same command without `--dry-run`), then `Remove-Item Env:DATABASE_URL`.
+   A large "skipped" count means dates or job IDs didn't read correctly: stop and tell Claude.
+
+4. Run it for real (same command without `--dry-run`), then `Remove-Item Env:DATABASE_URL`.
    - Jobs the new crawler already has are left as they are.
-   - Where both systems have your decision on a job, the decided status wins over an undecided one, and between two decisions the later one wins.
-4. Within about 10–30 minutes your new sheet fills with the imported history: 500 rows every 5 minutes.
-5. In n8n, **deactivate** WF0–WF5. Leave the container for a week as your rollback (§4).
-6. After that week, on the VM:
+   - Where both systems have your decision on a job, the decided status wins over an undecided one, and between two decisions the later one wins. Rows already in your new sheet are updated in place, not added twice.
+5. Your new sheet fills with the imported history at about 500 rows every 5 minutes.
+6. After the rollback week, back up the workflows (in n8n, open each workflow → **⋯ → Download**), then on the VM:
 
    ```bash
    cd /opt/job-hunter
@@ -85,14 +89,14 @@ Do this right after a successful 08:00 run, so the next day's alerts start clean
    docker compose up -d --remove-orphans
    ```
 
-   The last line also clears the "orphan containers" warning.
+   The last line also clears the "orphan containers" warning. n8n's data volume stays on the disk until you delete it (`docker volume ls`).
 7. Watch the worker for 24 hours: `docker stats --no-stream job-hunter-worker-1` a few times a day. Memory should stay under its 384 MiB limit and not keep climbing.
 
 ## 4. Rollback
 
 - **Worker bug after a deploy:** roll back the image (`deploy/README.md` §8).
 - **Web bug after a deploy:** in Vercel, **Deployments**, open the previous production deployment and choose **⋯ → Promote to Production**.
-- **Back to n8n during the cutover week:** reactivate WF0–WF5 in n8n. Then stop the new pipeline from messaging you twice: in Telegram send `/pause` to the new bot. Your data stays in Neon, so you can switch back later with `/resume`.
+- **Back to n8n during the cutover week:** reactivate WF0–WF5 in n8n. Then stop the new pipeline from messaging you twice: in Telegram send `/pause` to the new bot, which stops its alerts, digest and weekly report (scoring and the sheet sync continue). Switch back later with `/resume`. Buttons you press in the old bot during the rollback aren't copied to the new system; re-run the import (§3 steps 2–4) when you come back.
 
 ## 5. Invite everyone else
 

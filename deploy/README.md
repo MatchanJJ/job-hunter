@@ -78,7 +78,7 @@ From a local checkout, with your profile text in a file (20 to 4000 characters).
   --keywords "react,next.js,python,typescript,flutter"
 ```
 
-Re-running updates the profile and keywords.
+Re-running updates the profile and keywords. **Stop using this script once you have signed in to the web app (§11)**: sign-in takes over the seeded account, so a later run would create a second account with your email. Edit your profile and keys in Settings instead.
 
 ## 6. First run
 

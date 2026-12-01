@@ -27,7 +27,11 @@ const HELP = [
 export function registerCommands(bot: Composer<C>, deps: Deps): void {
   const { db, appUrl, now } = deps;
   const reply = (ctx: C, text: string, extra = {}) =>
-    ctx.reply(text, { parse_mode: 'HTML', ...extra });
+    ctx.reply(text, {
+      parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
+      ...extra,
+    });
   const invite = (ctx: C) =>
     reply(
       ctx,

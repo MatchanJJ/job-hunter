@@ -290,6 +290,17 @@ describe('bot', () => {
     });
   });
 
+  it('/top reply disables link previews', async () => {
+    const db = await freshDb();
+    const uid = await seedUser(db, 1);
+    await seedJob(db, uid);
+    const h = harness(db);
+    await h.text('/top', 1001);
+    expect(h.sent()[0]!.link_preview_options).toMatchObject({
+      is_disabled: true,
+    });
+  });
+
   it('/stats layout', async () => {
     const db = await freshDb();
     const uid = await seedUser(db, 1);

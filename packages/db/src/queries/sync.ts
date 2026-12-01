@@ -82,20 +82,24 @@ export async function markSynced(
   userId: string,
   rows: { jobId: string; version: string; sheetRow?: number }[],
 ): Promise<number> {
-  let n = 0;
-  // shortcut: one UPDATE per row (≤ 500 per user per tick); batch it if ticks get slow.
-  for (const r of rows) {
-    const [done] = await db
-      .update(userJobs)
-      .set({
-        syncedAt: sql`CASE WHEN ${userJobs.updatedAt} = ${r.version}::timestamptz THEN now() ELSE ${userJobs.syncedAt} END`,
-        ...(r.sheetRow !== undefined && { sheetRow: r.sheetRow }),
-      })
-      .where(and(eq(userJobs.userId, userId), eq(userJobs.jobId, r.jobId)))
-      .returning({ synced: sql<boolean>`${userJobs.syncedAt} IS NOT NULL` });
-    if (done?.synced) n++;
-  }
-  return n;
+  if (!rows.length) return 0;
+  const values = sql.join(
+    rows.map(
+      (r) =>
+        sql`(${r.jobId}::text, ${r.version}::timestamptz, ${r.sheetRow ?? null}::int)`,
+    ),
+    sql`, `,
+  );
+  // One statement so a crash can't leave half the appended rows unmarked; raw SQL
+  // leaves updated_at alone so the sheet's "Updated" column isn't the sync time.
+  const res = await db.execute<{ synced: boolean }>(sql`
+    UPDATE ${userJobs} AS uj SET
+      sheet_row = COALESCE(v.sheet_row, uj.sheet_row),
+      synced_at = CASE WHEN uj.updated_at = v.version THEN now() ELSE uj.synced_at END
+    FROM (VALUES ${values}) AS v(job_id, version, sheet_row)
+    WHERE uj.user_id = ${userId} AND uj.job_id = v.job_id
+    RETURNING uj.synced_at IS NOT NULL AS synced`);
+  return res.rows.filter((r) => r.synced).length;
 }
 
 /** The user's sheet is gone: forget it and ask them to reconnect. */

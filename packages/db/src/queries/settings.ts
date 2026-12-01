@@ -3,7 +3,7 @@ import {
   keywordFrequency,
   normalizeKeyword,
 } from '@jh/core';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import {
   googleConnections,
@@ -121,7 +121,12 @@ export async function removeLlmKey(
 export async function resetSheetSync(db: Db, userId: string): Promise<void> {
   await db
     .update(userJobs)
-    .set({ sheetRow: null, syncedAt: null })
+    // keep updated_at: the sheet's "Updated" column shows the job's last change
+    .set({
+      sheetRow: null,
+      syncedAt: null,
+      updatedAt: sql`${userJobs.updatedAt}`,
+    })
     .where(eq(userJobs.userId, userId));
 }
 

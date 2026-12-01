@@ -1,8 +1,16 @@
-// Placeholder landing; the real one is Task 29.
+import { getOnboardingStep } from '@jh/db';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getDb } from '@/lib/db';
+import { inviteDefault, settingsRedirect } from '@/lib/guard';
+import { activeSession, readSession } from '@/lib/session';
+import { LandingForm } from './LandingForm';
+
 const ERRORS: Record<string, string> = {
   invite: "That invite code doesn't work. Check it or ask for a new one.",
   cancelled: 'Google sign-in was cancelled.',
-  disabled: 'This account has been switched off. Ask Mark if that seems wrong.',
+  disabled:
+    "Your account is switched off. Ask Mark if you think that's a mistake.",
   no_refresh:
     "Google didn't give offline access — please try again and tick all boxes.",
 };
@@ -10,37 +18,44 @@ const ERRORS: Record<string, string> = {
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; invite?: string; deleted?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    invite?: string | string[];
+    deleted?: string;
+  }>;
 }) {
+  const session = await readSession();
+  const s = await activeSession(getDb(), session);
+  if (s) {
+    const step = await getOnboardingStep(getDb(), s.uid);
+    redirect(settingsRedirect(step) ?? '/settings');
+  }
   const { error, invite, deleted } = await searchParams;
+  const note =
+    deleted === '1'
+      ? 'Your account is deleted. Your Google Sheet stays in your Drive.'
+      : error && Object.hasOwn(ERRORS, error)
+        ? ERRORS[error]
+        : '';
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-semibold">Job Hunter</h1>
-      {deleted === '1' && (
-        <p role="status" className="mt-4">
-          Your account is deleted. Your Google Sheet stays in your Drive.
-        </p>
-      )}
-      {error && ERRORS[error] && (
-        <p role="alert" className="mt-4 text-red-700">
-          {ERRORS[error]}
-        </p>
-      )}
-      <form
-        action="/api/auth/google/start"
-        className="mt-6 flex flex-col gap-3"
-      >
-        <label htmlFor="invite">Invite code</label>
-        <input
-          id="invite"
-          name="invite"
-          defaultValue={invite}
-          className="rounded border p-2"
-        />
-        <button type="submit" className="rounded bg-neutral-900 p-2 text-white">
-          Continue with Google
-        </button>
-      </form>
+    <main className="mx-auto max-w-[480px] px-4 py-8">
+      <h1 className="text-2xl font-semibold">
+        Get job matches from OnlineJobs.ph, sent to your Telegram.
+      </h1>
+      <ul className="mt-4 list-disc pl-5">
+        <li>We check OnlineJobs.ph every morning</li>
+        <li>AI scores each job against your profile</li>
+        <li>Strong matches go straight to Telegram</li>
+      </ul>
+      <p aria-live="polite" className="mt-4 text-sm font-medium">
+        {note}
+      </p>
+      <LandingForm invite={inviteDefault(invite)} />
+      <footer className="mt-12 text-sm">
+        <Link href="/privacy" className="text-primary underline">
+          Privacy
+        </Link>
+      </footer>
     </main>
   );
 }

@@ -13,3 +13,4 @@ export * from './queries/reports';
 export * from './queries/invites';
 export * from './queries/accounts';
 export * from './queries/google';
+export * from './queries/settings';

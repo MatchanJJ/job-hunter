@@ -6,6 +6,7 @@ import {
   prefilter,
   SecretDecryptError,
   type Logger,
+  escapeHtml,
   type scoreBatch,
 } from '@jh/core';
 import {
@@ -190,7 +191,7 @@ export async function runScore(deps: ScoreDeps): Promise<{
     const name = NAME[provider];
     const text =
       kind === 'invalid'
-        ? `⚠️ Your ${name} key stopped working, so scoring is paused. Replace it: ${deps.appUrl}/settings`
+        ? `⚠️ Your ${name} key stopped working, so scoring is paused. Replace it: ${escapeHtml(deps.appUrl)}/settings`
         : `Your ${name} key hit its daily limit. Unscored jobs will retry tomorrow.`;
     await deps.notifier.notify(userId, 'llm_key', text);
   }

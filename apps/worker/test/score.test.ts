@@ -298,6 +298,26 @@ describe('runScore', () => {
     );
   });
 
+  it('escapes APP_URL in the key notice', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 3);
+    await seedUser(db, 1, [G('key-a')], true);
+    const send = vi.fn(async () => {});
+    const notifier = createNotifier(db, send, () => new Date(), log);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new LlmError('invalid', 'x');
+    });
+    await runScore({
+      ...deps(db, llm, clock),
+      notifier,
+      appUrl: 'https://app.test/?a=1&b=2',
+    });
+    expect(send.mock.calls[0]![1]).toContain(
+      'https://app.test/?a=1&amp;b=2/settings',
+    );
+  });
+
   it('ignores foreign and invalid entries', async () => {
     const db = await freshDb();
     await seedJobs(db, 2);

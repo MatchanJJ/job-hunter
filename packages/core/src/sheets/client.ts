@@ -122,10 +122,15 @@ const FORMAT: sheets_v4.Schema$Request[] = [
   },
 ];
 
-export function createSheetsClient(accessToken: string): SheetsClient {
-  const oauth = new auth.OAuth2();
-  oauth.setCredentials({ access_token: accessToken });
-  const api = sheetsApi({ version: 'v4', auth: oauth });
+export function createSheetsClient(
+  accessToken: string,
+  // injectable for tests
+  api: sheets_v4.Sheets = (() => {
+    const oauth = new auth.OAuth2();
+    oauth.setCredentials({ access_token: accessToken });
+    return sheetsApi({ version: 'v4', auth: oauth });
+  })(),
+): SheetsClient {
   const write = { valueInputOption: 'USER_ENTERED' };
 
   return {
@@ -163,10 +168,11 @@ export function createSheetsClient(accessToken: string): SheetsClient {
         fields: 'spreadsheetId,spreadsheetUrl',
       });
       const id = data.spreadsheetId!;
-      await api.spreadsheets.batchUpdate({
-        spreadsheetId: id,
-        requestBody: { requests: FORMAT },
-      });
+      // Best effort: the sheet exists and its header is frozen and bold already, and
+      // throwing here would orphan it in Drive and make Retry create another.
+      await api.spreadsheets
+        .batchUpdate({ spreadsheetId: id, requestBody: { requests: FORMAT } })
+        .catch(() => {});
       return { id, url: data.spreadsheetUrl! };
     },
 

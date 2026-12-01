@@ -91,6 +91,20 @@ export async function getTelegramLink(
   return r ?? null;
 }
 
+/** The user's newest link token, so a poll tracks the link just started, not an older one. */
+export async function latestLinkTokenState(
+  db: Db,
+  userId: string,
+): Promise<{ usedAt: Date | null; expiresAt: Date } | null> {
+  const [r] = await db
+    .select({ usedAt: linkTokens.usedAt, expiresAt: linkTokens.expiresAt })
+    .from(linkTokens)
+    .where(eq(linkTokens.userId, userId))
+    .orderBy(desc(linkTokens.createdAt))
+    .limit(1);
+  return r ?? null;
+}
+
 export async function findUserByTgUser(
   db: Db,
   tgUserId: number,

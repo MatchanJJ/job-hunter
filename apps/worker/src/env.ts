@@ -14,7 +14,7 @@ const schema = z.object({
     }
   }),
   TELEGRAM_BOT_TOKEN: z.string().min(1),
-  APP_URL: z.url().optional(),
+  APP_URL: z.url().transform((u) => u.replace(/\/+$/, '')),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),

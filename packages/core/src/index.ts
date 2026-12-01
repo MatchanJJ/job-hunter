@@ -12,6 +12,7 @@ export { DEFAULT_MODELS } from './llm/models';
 export { parseSearchPage, type SearchHit } from './scrape/parseSearchPage';
 export { parseJobPage, type JobDetail } from './scrape/parseJobPage';
 export {
+  COLLECT_KEYWORD_CAP,
   keywordFrequency,
   normalizeKeyword,
   planKeywords,
@@ -41,3 +42,11 @@ export {
   type WeeklyStats,
   type WeeklySuggestions,
 } from './telegram/format';
+export { PROFILE_TEMPLATE, ProfileInput } from './profile/input';
+export { SHEET_HEADERS } from './sheets/columns';
+export {
+  GoogleAuthError,
+  createSheetsClient,
+  refreshAccessToken,
+  type SheetsClient,
+} from './sheets/client';

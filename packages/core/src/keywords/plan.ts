@@ -1,3 +1,6 @@
+/** Global Constraint: one collect searches at most this many keywords. */
+export const COLLECT_KEYWORD_CAP = 25;
+
 export type KeywordInput = { userId: string; keywords: string[] };
 
 export function normalizeKeyword(s: string): string {

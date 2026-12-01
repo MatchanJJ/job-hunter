@@ -108,6 +108,7 @@ function deps(
     keyring,
     log,
     llm,
+    appUrl: 'https://app.test',
     notifier: {
       notify: vi.fn(async () => true),
       notifyAdmins: vi.fn(async () => {}),
@@ -281,7 +282,7 @@ describe('runScore', () => {
     const llm = fakeLlm(clock, () => {
       throw new LlmError('invalid', 'x');
     });
-    const d = { ...deps(db, llm, clock), notifier, appUrl: undefined };
+    const d = { ...deps(db, llm, clock), notifier };
     await runScore(d);
     const [k] = await db.select().from(llmKeys).where(eq(llmKeys.userId, uid));
     expect(k!.status).toBe('invalid');
@@ -293,7 +294,29 @@ describe('runScore', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(
       101,
-      '⚠️ Your Groq key stopped working, so scoring is paused. Replace it.',
+      '⚠️ Your Groq key stopped working, so scoring is paused. Replace it: https://app.test/settings',
+    );
+  });
+
+  it('escapes APP_URL in the key notice', async () => {
+    const db = await freshDb();
+    await seedJobs(db, 3);
+    await seedUser(db, 1, [G('key-a')], true);
+    const send = vi.fn<(chat: number, text: string) => Promise<void>>(
+      async () => {},
+    );
+    const notifier = createNotifier(db, send, () => new Date(), log);
+    const clock = { t: 0 };
+    const llm = fakeLlm(clock, () => {
+      throw new LlmError('invalid', 'x');
+    });
+    await runScore({
+      ...deps(db, llm, clock),
+      notifier,
+      appUrl: 'https://app.test/?a=1&b=2',
+    });
+    expect(send.mock.calls[0]![1]).toContain(
+      'https://app.test/?a=1&amp;b=2/settings',
     );
   });
 

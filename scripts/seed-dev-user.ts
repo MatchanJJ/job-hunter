@@ -25,8 +25,15 @@ import {
   parseKeyring,
   testLlmKey,
 } from '@jh/core';
-import { and, eq, or } from 'drizzle-orm';
-import { createDb, llmKeys, profiles, users, type Db } from '@jh/db';
+import { eq } from 'drizzle-orm';
+import {
+  createDb,
+  llmKeys,
+  upsertLlmKey,
+  upsertProfile,
+  users,
+  type Db,
+} from '@jh/db';
 
 export async function seedUser(
   db: Db,
@@ -65,16 +72,11 @@ export async function seedUser(
       set: { name: i.name, status: 'active', updatedAt: new Date() },
     })
     .returning({ id: users.id });
-  const row = {
+  await upsertProfile(db, u!.id, {
     profileText: i.profileText,
     keywords,
-    ...(excludeTerms && { excludeTerms }),
-    updatedAt: new Date(),
-  };
-  await db
-    .insert(profiles)
-    .values({ userId: u!.id, ...row })
-    .onConflictDoUpdate({ target: profiles.userId, set: row });
+    excludeTerms,
+  });
   return { userId: u!.id, keywords: keywords.length };
 }
 
@@ -84,7 +86,7 @@ export type KeyResult =
   | { outcome: 'skipped' }
   | { outcome: 'rejected'; reason: 'invalid' | 'network' };
 
-const PRIORITY: Record<Provider, number> = { groq: 1, gemini: 2 };
+const PRIORITY: Record<Provider, 1 | 2> = { groq: 1, gemini: 2 };
 
 export async function seedKeys(
   db: Db,
@@ -108,26 +110,14 @@ export async function seedKeys(
     }
     const { ciphertext, keyVersion } = encryptSecret(key, keyring);
     const priority = PRIORITY[provider];
-    await db.transaction(async (tx) => {
-      await tx
-        .delete(llmKeys)
-        .where(
-          and(
-            eq(llmKeys.userId, userId),
-            or(eq(llmKeys.provider, provider), eq(llmKeys.priority, priority)),
-          ),
-        );
-      await tx.insert(llmKeys).values({
-        userId,
-        provider,
-        priority,
-        keyEnc: ciphertext,
-        keyVersion,
-        last4: last4(key),
-        model: DEFAULT_MODELS[provider],
-        status: 'ok',
-        lastError: null,
-      });
+    await upsertLlmKey(db, userId, {
+      provider,
+      priority,
+      keyEnc: ciphertext,
+      keyVersion,
+      last4: last4(key),
+      model: DEFAULT_MODELS[provider],
+      status: 'ok',
     });
     out[provider] = { outcome: 'stored', last4: last4(key) };
   }

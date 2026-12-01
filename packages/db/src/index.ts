@@ -1,4 +1,4 @@
-export { createDb, type Db } from './client';
+export { createDb, type Db, type Tx } from './client';
 export * from './schema';
 export * from './queries/jobs';
 export * from './queries/runs';
@@ -10,3 +10,8 @@ export * from './queries/profiles';
 export * from './queries/telegram';
 export * from './queries/alerts';
 export * from './queries/reports';
+export * from './queries/invites';
+export * from './queries/accounts';
+export * from './queries/google';
+export * from './queries/settings';
+export * from './queries/admin';

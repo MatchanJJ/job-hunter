@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { keyStatus, llmKeys, profiles, users } from '../schema';
 import type { Profile } from './profiles';
@@ -89,4 +89,34 @@ export async function resetRateLimitedKeys(db: Db): Promise<void> {
     .update(llmKeys)
     .set({ status: 'ok' })
     .where(eq(llmKeys.status, 'rate_limited'));
+}
+
+/** Replaces the user's key for this provider and the one at this priority, atomically. */
+export async function upsertLlmKey(
+  db: Db,
+  userId: string,
+  k: {
+    provider: Provider;
+    priority: 1 | 2;
+    keyEnc: string;
+    keyVersion: number;
+    last4: string;
+    model: string;
+    status: KeyStatus;
+  },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(llmKeys)
+      .where(
+        and(
+          eq(llmKeys.userId, userId),
+          or(
+            eq(llmKeys.provider, k.provider),
+            eq(llmKeys.priority, k.priority),
+          ),
+        ),
+      );
+    await tx.insert(llmKeys).values({ userId, ...k, lastError: null });
+  });
 }

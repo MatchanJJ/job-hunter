@@ -9,7 +9,7 @@ import { registerCommands } from './commands';
 export type BotDeps = {
   db: Db;
   log: Logger;
-  appUrl?: string | undefined;
+  appUrl: string;
   now?: () => Date;
 };
 

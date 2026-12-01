@@ -182,3 +182,41 @@ The worker talks to everyone through one new bot that uses long polling, so it n
 5. Make yourself the admin so failure alerts ("🚨 collect failed", "0 jobs", decrypt problems) reach your chat. In the Neon SQL editor: `update users set role = 'admin' where email = '<your-email>';`
 
 6. Try `/top` and `/stats`. The first 08:00 run after linking sends every strong match not yet alerted from the last 10 days at once, about one message per second; after that, only new ones. From now on, strong matches arrive after the 08:00 run, the digest at 8 PM, and the weekly report on Sundays at 6 PM. `/pause` stops alerts, the digest and the weekly report; scoring continues.
+
+## 11. Phase 4: the web app (Vercel + Google sign-in)
+
+The web app runs on Vercel and shares the Neon database with the worker. You create the Google OAuth client and the Vercel project yourself; nothing here uses your accounts for you. Do the steps in order, because the Google client needs the Vercel URL and Vercel needs the Google client.
+
+1. **Vercel project.** On vercel.com, **Add New → Project**, import `MatchanJJ/job-hunter`, set **Root Directory** to `apps/web` (framework: Next.js), and deploy. The first deploy builds fine but every page returns an error until the env is set (step 4). Note the production URL, for example `https://job-hunter-xyz.vercel.app`: that is `<app-url>` below (no trailing slash).
+
+2. **Google Cloud project.** On console.cloud.google.com, create a project (for example "Job Hunter") and enable the **Google Sheets API** (APIs & Services → Library).
+
+3. **OAuth consent screen and client.** In APIs & Services:
+   - **OAuth consent screen** (Google Auth Platform → Branding/Audience/Data access): User type **External**, app name "Job Hunter", your support email, privacy policy URL `<app-url>/privacy`, and only these scopes: `openid`, `email`, `profile`, `https://www.googleapis.com/auth/drive.file`. Under **Audience**, press **Publish app** so the status is **In production**. These scopes are all non-sensitive, so no Google verification is needed.
+   - **Credentials → Create credentials → OAuth client ID**, type **Web application**, authorized redirect URI `<app-url>/api/auth/google/callback`. Copy the client ID and secret into your password manager.
+
+4. **Vercel environment variables** (Project → Settings → Environment Variables, environment **Production**), then **Redeploy**:
+
+   | Name                    | Value                                                                                                |
+   | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+   | `DATABASE_URL`          | Neon's **pooled** connection string (the host with `-pooler`)                                        |
+   | `ENCRYPTION_KEYS`       | the same JSON as on the VM (§9), no quotes around it                                                 |
+   | `GOOGLE_CLIENT_ID`      | from step 3                                                                                          |
+   | `GOOGLE_CLIENT_SECRET`  | from step 3                                                                                          |
+   | `SESSION_SECRET`        | a new random value: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
+   | `APP_URL`               | `<app-url>`                                                                                          |
+   | `TELEGRAM_BOT_USERNAME` | your bot's username, without the `@`                                                                 |
+
+   Never put `TELEGRAM_BOT_TOKEN` on Vercel.
+
+5. **VM, before merging the Phase 4 PR.** The worker now refuses to start without `APP_URL` (it puts links to Settings in Telegram notices). Add it with an editor (`nano /opt/job-hunter/.env`):
+
+   ```
+   APP_URL=<app-url>
+   ```
+
+6. **Merge the Phase 4 PR** (outside 07:45–08:30 PHT). **Deploy worker** runs as before, and Vercel deploys `main` to production. Check `docker compose ps` shows the worker `Up` and `docker compose logs --tail 20 worker` shows `bot polling started` with no `Invalid env`.
+
+7. **Sign yourself in.** Open `<app-url>` and press **Continue with Google** with the same Google account email you seeded (§5). No invite code is needed: the app takes over your seeded account, so your keys, profile and Telegram link stay. Google shows the consent screen; allow everything. You land on the sheet step: press **Create my sheet**, then continue through Telegram (already linked, so press **Open Telegram** only if you want to re-link) to **You're set**. Expected: done in a few minutes, and a "Job Hunter — <your first name>" sheet in your Drive. It stays empty until Phase 5 adds the sheet sync.
+
+8. **Admin and invites.** Open `<app-url>/admin` (only your admin account can see it; everyone else gets "not found"). **Create code** makes an invite valid for 7 days by default and shows the link to send, `<app-url>/?invite=<code>`. From a local checkout you can also print a never-expiring code: ` DATABASE_URL='<your-neon-direct-url>' pnpm --filter @jh/db invite:create`.

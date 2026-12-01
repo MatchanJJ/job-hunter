@@ -1,8 +1,8 @@
-import { decodeIdToken, type OAuth2Tokens } from 'arctic';
+import { decodeJwt } from 'jose';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { callbackRedirect, handleGoogleCallback } from '@/lib/auth/callback';
-import { googleClient } from '@/lib/auth/google';
+import { exchangeCode, googleConfig } from '@/lib/auth/google';
 import { getDb, getKeyring } from '@/lib/db';
 import { env } from '@/lib/env';
 import { createSession } from '@/lib/session';
@@ -45,16 +45,16 @@ export async function GET(req: NextRequest) {
       status: 400,
     });
 
-  let tokens: OAuth2Tokens;
+  let tokens: Awaited<ReturnType<typeof exchangeCode>>;
   try {
-    tokens = await googleClient().validateAuthorizationCode(code, verifier);
+    tokens = await exchangeCode(googleConfig(), code, verifier);
   } catch {
     return new NextResponse('Google sign-in failed. Please try again.', {
       status: 400,
     });
   }
   // ID token comes straight from Google's token endpoint over TLS, so decoding is enough.
-  const claims = Claims.parse(decodeIdToken(tokens.idToken()));
+  const claims = Claims.parse(decodeJwt(tokens.idToken));
 
   const result = await handleGoogleCallback(
     { db: getDb(), keyring: getKeyring(), now: () => new Date() },
@@ -63,10 +63,8 @@ export async function GET(req: NextRequest) {
       email: claims.email,
       emailVerified: claims.email_verified === true,
       name: claims.name ?? claims.email,
-      refreshToken: tokens.hasRefreshToken()
-        ? tokens.refreshToken()
-        : undefined,
-      scopes: tokens.hasScopes() ? tokens.scopes().join(' ') : '',
+      refreshToken: tokens.refreshToken,
+      scopes: tokens.scopes,
       inviteCode: cookies.get('invite')?.value,
     },
   );

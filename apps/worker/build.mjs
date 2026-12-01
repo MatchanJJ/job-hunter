@@ -1,15 +1,9 @@
 import { build } from 'esbuild';
+import { options } from './build.options.mjs';
 
 // Workspace packages export TS source, so everything is bundled; pg-native is pg's optional addon.
 await build({
+  ...options,
   entryPoints: ['src/index.ts', 'src/cli.ts'],
   outdir: 'dist',
-  bundle: true,
-  platform: 'node',
-  target: 'node22',
-  format: 'esm',
-  external: ['pg-native'],
-  banner: {
-    js: "import { createRequire } from 'node:module';const require = createRequire(import.meta.url);",
-  },
 });

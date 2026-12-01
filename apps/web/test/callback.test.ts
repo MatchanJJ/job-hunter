@@ -39,7 +39,7 @@ describe('handleGoogleCallback', () => {
       ...base,
       refreshToken: REFRESH,
     });
-    expect(r).toEqual({ kind: 'error', reason: 'invite' });
+    expect(r).toEqual({ kind: 'error', reason: 'invite_required' });
     expect(await db.select().from(users)).toHaveLength(0);
   });
 
@@ -230,7 +230,7 @@ describe('handleGoogleCallback', () => {
       emailVerified: false,
       refreshToken: REFRESH,
     });
-    expect(r).toEqual({ kind: 'error', reason: 'invite' });
+    expect(r).toEqual({ kind: 'error', reason: 'invite_required' });
     const [u] = await db.select().from(users);
     expect(u!.googleSub).toBe('seed:ana@example.com');
   });
@@ -247,6 +247,9 @@ describe('callbackRedirect', () => {
     expect(callbackRedirect({ kind: 'error', reason: 'invite' }, false)).toBe(
       '/?error=invite',
     );
+    expect(
+      callbackRedirect({ kind: 'error', reason: 'invite_required' }, false),
+    ).toBe('/?error=invite_required');
     expect(
       callbackRedirect({ kind: 'error', reason: 'retry_consent' }, false),
     ).toBe('/api/auth/google/start?consent=1');

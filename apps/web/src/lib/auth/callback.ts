@@ -37,7 +37,12 @@ export type CallbackResult =
     }
   | {
       kind: 'error';
-      reason: 'invite' | 'no_refresh' | 'retry_consent' | 'disabled';
+      reason:
+        | 'invite'
+        | 'invite_required'
+        | 'no_refresh'
+        | 'retry_consent'
+        | 'disabled';
     };
 
 const RETRY = { kind: 'error', reason: 'retry_consent' } as const;
@@ -82,7 +87,7 @@ export async function handleGoogleCallback(
     };
   }
 
-  if (!input.inviteCode) return INVITE;
+  if (!input.inviteCode) return { kind: 'error', reason: 'invite_required' };
   // R57: checked before redeeming so a retry doesn't burn the invite.
   if (!token) return RETRY;
   const userId = await createInvitedUser(

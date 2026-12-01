@@ -2,11 +2,12 @@ import { getOnboardingStep } from '@jh/db';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/lib/db';
-import { inviteDefault, settingsRedirect } from '@/lib/guard';
+import { entryRedirect, inviteDefault } from '@/lib/guard';
 import { activeSession, readSession } from '@/lib/session';
 import { LandingForm } from './LandingForm';
 
 const ERRORS: Record<string, string> = {
+  invite_required: 'Job Hunter is invite-only. Ask Mark for an invite code.',
   invite: "That invite code doesn't work. Check it or ask for a new one.",
   cancelled: 'Google sign-in was cancelled.',
   disabled:
@@ -28,7 +29,7 @@ export default async function Home({
   const s = await activeSession(getDb(), session);
   if (s) {
     const step = await getOnboardingStep(getDb(), s.uid);
-    redirect(settingsRedirect(step) ?? '/settings');
+    redirect(entryRedirect(step));
   }
   const { error, invite, deleted } = await searchParams;
   const note =

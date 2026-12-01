@@ -30,6 +30,16 @@ export function settingsRedirect(step: OnboardingStep): string | null {
   return step === 'done' ? null : `/onboarding/${step}`;
 }
 
+/** Where /onboarding itself sends a signed-in user: their own step, or Settings. */
+export function entryRedirect(step: OnboardingStep): string {
+  return settingsRedirect(step) ?? '/settings';
+}
+
+/** Telegram page [Continue] for an already-linked user. */
+export function telegramContinueHref(step: OnboardingStep): string {
+  return step === 'done' ? '/settings' : '/onboarding/done';
+}
+
 /** First ?invite= value, capped like the start route caps it. */
 export function inviteDefault(v: string | string[] | undefined): string {
   return ((Array.isArray(v) ? v[0] : v) ?? '').trim().slice(0, 32);

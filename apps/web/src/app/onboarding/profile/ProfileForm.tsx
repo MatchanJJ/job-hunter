@@ -1,0 +1,180 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import { saveProfile } from './actions';
+
+type Values = {
+  profileText: string;
+  keywords: string[];
+  excludeTerms: string[];
+  minScore: number;
+};
+type Errors = Partial<Record<keyof Values, string[]>>;
+
+function Errs({ id, errs }: { id: string; errs?: string[] }) {
+  return (
+    <p id={id} role="alert" aria-live="polite" className="text-danger text-sm">
+      {errs?.join(' ')}
+    </p>
+  );
+}
+
+function Chips({
+  id,
+  label,
+  hint,
+  max,
+  value,
+  onChange,
+  errs,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  max: number;
+  value: string[];
+  onChange: (v: string[]) => void;
+  errs?: string[];
+}) {
+  const [draft, setDraft] = useState('');
+  // Server normalises (trim, lowercase, dedupe); this only avoids visible duplicates.
+  function add() {
+    const t = draft.trim().toLowerCase().replace(/\s+/g, ' ');
+    setDraft('');
+    if (t && !value.includes(t) && value.length < max) onChange([...value, t]);
+  }
+  return (
+    <div className="mt-6 flex flex-col gap-2">
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted text-sm">
+          {hint}
+        </p>
+      )}
+      <ul className="flex flex-wrap gap-2" aria-label={`${label}, added`}>
+        {value.map((k) => (
+          <li
+            key={k}
+            className="border-line bg-surface flex items-center gap-1 rounded-full border py-1 pr-1 pl-3 text-sm"
+          >
+            {k}
+            <button
+              type="button"
+              aria-label={`Remove ${k}`}
+              onClick={() => onChange(value.filter((x) => x !== k))}
+              className="h-6 w-6 rounded-full"
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      <input
+        id={id}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ',') {
+            e.preventDefault();
+            add();
+          } else if (e.key === 'Backspace' && !draft && value.length)
+            onChange(value.slice(0, -1));
+        }}
+        onBlur={add}
+        disabled={value.length >= max}
+        aria-describedby={`${id}-hint ${id}-err`}
+        placeholder={
+          value.length >= max ? `Maximum ${max}` : 'Type, then press Enter'
+        }
+        className="border-line bg-surface h-12 rounded-[10px] border px-3"
+      />
+      <Errs id={`${id}-err`} errs={errs} />
+    </div>
+  );
+}
+
+export function ProfileForm({ initial }: { initial: Values }) {
+  const router = useRouter();
+  const [v, setV] = useState(initial);
+  const [errors, setErrors] = useState<Errors>({});
+  const [pending, start] = useTransition();
+  const set = <K extends keyof Values>(k: K, x: Values[K]) =>
+    setV((p) => ({ ...p, [k]: x }));
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrors({});
+    start(async () => {
+      const r = await saveProfile(v);
+      if (r.ok) router.push('/onboarding/sheet');
+      else setErrors(r.fieldErrors);
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-6">
+      <label htmlFor="profile-text" className="font-medium">
+        About you
+      </label>
+      <textarea
+        id="profile-text"
+        value={v.profileText}
+        onChange={(e) => set('profileText', e.target.value)}
+        rows={10}
+        aria-describedby="profile-text-err"
+        className="border-line bg-surface mt-2 w-full rounded-[10px] border p-3"
+      />
+      <Errs id="profile-text-err" errs={errors.profileText} />
+
+      <Chips
+        id="keywords"
+        label="Keywords"
+        hint="Your first 2 keywords are always searched."
+        max={5}
+        value={v.keywords}
+        onChange={(x) => set('keywords', x)}
+        errs={errors.keywords}
+      />
+      <Chips
+        id="exclude"
+        label="Hide jobs with these words in the title"
+        max={20}
+        value={v.excludeTerms}
+        onChange={(x) => set('excludeTerms', x)}
+        errs={errors.excludeTerms}
+      />
+
+      <div className="mt-6 flex flex-col gap-2">
+        <label htmlFor="min-score" className="font-medium">
+          Minimum score: <output htmlFor="min-score">{v.minScore}</output>
+        </label>
+        <input
+          id="min-score"
+          type="range"
+          min={50}
+          max={95}
+          step={1}
+          value={v.minScore}
+          onChange={(e) => set('minScore', Number(e.target.value))}
+          aria-describedby="min-score-hint min-score-err"
+        />
+        <p id="min-score-hint" className="text-muted text-sm">
+          75 = only strong matches get an instant alert. Everything still shows
+          in your 8 PM digest.
+        </p>
+        <Errs id="min-score-err" errs={errors.minScore} />
+      </div>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="bg-primary text-surface mt-8 h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
+      >
+        {pending ? 'Saving…' : 'Save & continue'}
+      </button>
+    </form>
+  );
+}

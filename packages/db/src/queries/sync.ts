@@ -73,7 +73,9 @@ export async function hasSheetRows(db: Db, userId: string): Promise<boolean> {
 
 /**
  * Marks rows synced only if unchanged since read, so a button press during the
- * sync leaves the row for the next tick. Returns how many were marked.
+ * sync leaves the row for the next tick. An appended row's sheet_row is stored
+ * either way: the line exists now, so the next tick updates it instead of
+ * appending a duplicate. Returns how many were marked synced.
  */
 export async function markSynced(
   db: Db,
@@ -83,21 +85,15 @@ export async function markSynced(
   let n = 0;
   // shortcut: one UPDATE per row (≤ 500 per user per tick); batch it if ticks get slow.
   for (const r of rows) {
-    const done = await db
+    const [done] = await db
       .update(userJobs)
       .set({
-        syncedAt: sql`now()`,
+        syncedAt: sql`CASE WHEN ${userJobs.updatedAt} = ${r.version}::timestamptz THEN now() ELSE ${userJobs.syncedAt} END`,
         ...(r.sheetRow !== undefined && { sheetRow: r.sheetRow }),
       })
-      .where(
-        and(
-          eq(userJobs.userId, userId),
-          eq(userJobs.jobId, r.jobId),
-          eq(userJobs.updatedAt, sql`${r.version}::timestamptz`),
-        ),
-      )
-      .returning({ jobId: userJobs.jobId });
-    n += done.length;
+      .where(and(eq(userJobs.userId, userId), eq(userJobs.jobId, r.jobId)))
+      .returning({ synced: sql<boolean>`${userJobs.syncedAt} IS NOT NULL` });
+    if (done?.synced) n++;
   }
   return n;
 }

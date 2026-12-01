@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { startPollLoop } from '@/lib/poll-loop';
@@ -10,7 +11,13 @@ type Phase = 'idle' | 'waiting' | 'timeout' | 'expired' | 'linked';
 const POLL_MS = 3000;
 const GIVE_UP_MS = 30 * 60_000;
 
-export function TelegramForm() {
+export function TelegramForm({
+  linked,
+  continueHref,
+}: {
+  linked: { username: string | null } | null;
+  continueHref: string;
+}) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>('idle');
   const [username, setUsername] = useState<string | null>(null);
@@ -97,6 +104,19 @@ export function TelegramForm() {
           </span>
         )}
       </p>
+      {linked && phase === 'idle' && (
+        <>
+          <p className="text-success font-medium">
+            ✓{' '}
+            {linked.username
+              ? `Already linked as @${linked.username}`
+              : 'Already linked'}
+          </p>
+          <Link href={continueHref} className={primary}>
+            Continue
+          </Link>
+        </>
+      )}
       {phase !== 'linked' && (
         <button
           type="button"

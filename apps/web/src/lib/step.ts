@@ -7,7 +7,7 @@ import { requireUser, type Session } from './session';
 /** Call at the top of every onboarding page and /settings: pages re-render on soft navigation, layouts don't. */
 export async function guardStep(
   page: OnboardingStep | 'settings',
-): Promise<Session> {
+): Promise<Session & { step: OnboardingStep }> {
   const s = await requireUser();
   const step = await getOnboardingStep(getDb(), s.uid);
   const to =
@@ -15,5 +15,5 @@ export async function guardStep(
       ? settingsRedirect(step)
       : onboardingRedirect(step, page);
   if (to) redirect(to);
-  return s;
+  return { ...s, step };
 }

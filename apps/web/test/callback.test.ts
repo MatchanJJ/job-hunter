@@ -250,6 +250,10 @@ describe('callbackRedirect', () => {
     expect(
       callbackRedirect({ kind: 'error', reason: 'retry_consent' }, false),
     ).toBe('/api/auth/google/start?consent=1');
+    // A reconnect that needs the consent retry stays a reconnect.
+    expect(
+      callbackRedirect({ kind: 'error', reason: 'retry_consent' }, false, true),
+    ).toBe('/api/auth/google/start?consent=1&reconnect=1');
     expect(
       callbackRedirect({ kind: 'error', reason: 'retry_consent' }, true),
     ).toBe('/?error=no_refresh');

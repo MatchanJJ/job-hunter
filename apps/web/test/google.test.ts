@@ -5,6 +5,7 @@ import {
   buildAuthUrl,
   createPkce,
   exchangeCode,
+  startMarkers,
 } from '../src/lib/auth/google';
 
 const cfg = {
@@ -93,5 +94,22 @@ describe('google oauth', () => {
     const fetchFn = async () =>
       new Response('{"error":"invalid_grant"}', { status: 400 });
     await expect(exchangeCode(cfg, 'c', 'v', fetchFn)).rejects.toThrow(/400/);
+  });
+});
+
+describe('startMarkers', () => {
+  const m = (q: string) => startMarkers(new URLSearchParams(q));
+  it('sets the reconnect marker only for a reconnect start', () => {
+    expect(m('consent=1&reconnect=1')).toEqual({
+      oauth_retried: '1',
+      oauth_reconnect: '1',
+    });
+  });
+  it('a normal start clears a stale reconnect marker', () => {
+    expect(m('')).toEqual({ oauth_retried: null, oauth_reconnect: null });
+    expect(m('consent=1')).toEqual({
+      oauth_retried: '1',
+      oauth_reconnect: null,
+    });
   });
 });

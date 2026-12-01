@@ -6,6 +6,7 @@ import {
   googleConfig,
   OAUTH_COOKIE,
   randomToken,
+  startMarkers,
 } from '@/lib/auth/google';
 import { getDb } from '@/lib/db';
 import { readSession } from '@/lib/session';
@@ -31,9 +32,8 @@ export async function GET(req: NextRequest) {
   res.cookies.set('oauth_state', state, OAUTH_COOKIE);
   res.cookies.set('oauth_verifier', verifier, OAUTH_COOKIE);
   if (invite) res.cookies.set('invite', invite, OAUTH_COOKIE);
-  if (params.get('reconnect') === '1')
-    res.cookies.set('oauth_reconnect', '1', OAUTH_COOKIE);
-  if (consent) res.cookies.set('oauth_retried', '1', OAUTH_COOKIE);
-  else res.cookies.delete('oauth_retried');
+  for (const [name, value] of Object.entries(startMarkers(params)))
+    if (value) res.cookies.set(name, value, OAUTH_COOKIE);
+    else res.cookies.delete(name);
   return res;
 }

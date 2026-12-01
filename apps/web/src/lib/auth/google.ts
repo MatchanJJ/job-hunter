@@ -32,6 +32,17 @@ export function googleConfig(): GoogleConfig {
   };
 }
 
+/** Round-trip marker cookies for this start: a value to set, or null to clear a stale one. */
+export function startMarkers(params: URLSearchParams): {
+  oauth_retried: string | null;
+  oauth_reconnect: string | null;
+} {
+  return {
+    oauth_retried: params.get('consent') === '1' ? '1' : null,
+    oauth_reconnect: params.get('reconnect') === '1' ? '1' : null,
+  };
+}
+
 export const randomToken = () => randomBytes(32).toString('base64url');
 
 export function createPkce(): { verifier: string; challenge: string } {

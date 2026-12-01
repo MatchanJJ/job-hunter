@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
   // ID token comes straight from Google's token endpoint over TLS, so decoding is enough.
   const claims = Claims.parse(decodeJwt(tokens.idToken));
 
+  const reconnect = cookies.has('oauth_reconnect');
   const result = await handleGoogleCallback(
     { db: getDb(), keyring: getKeyring(), now: () => new Date() },
     {
@@ -67,11 +68,11 @@ export async function GET(req: NextRequest) {
       refreshToken: tokens.refreshToken,
       scopes: tokens.scopes,
       inviteCode: cookies.get('invite')?.value,
-      reconnect: cookies.has('oauth_reconnect'),
+      reconnect,
     },
   );
   const retried = cookies.has('oauth_retried');
-  const res = go(callbackRedirect(result, retried));
+  const res = go(callbackRedirect(result, retried, reconnect));
   if (result.kind === 'ok')
     await createSession(res, { uid: result.userId, role: result.role });
   // Keep invite + retry marker only across the one consent retry.

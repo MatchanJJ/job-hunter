@@ -97,9 +97,13 @@ export async function handleGoogleCallback(
 }
 
 /** Where the callback route sends the browser; `retried` = the consent retry already happened. */
-export function callbackRedirect(r: CallbackResult, retried: boolean): string {
+export function callbackRedirect(
+  r: CallbackResult,
+  retried: boolean,
+  reconnect = false,
+): string {
   if (r.kind === 'ok') return r.next;
   if (r.reason === 'retry_consent' && !retried)
-    return '/api/auth/google/start?consent=1';
+    return `/api/auth/google/start?consent=1${reconnect ? '&reconnect=1' : ''}`;
   return `/?error=${r.reason === 'retry_consent' ? 'no_refresh' : r.reason}`;
 }

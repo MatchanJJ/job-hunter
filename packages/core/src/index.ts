@@ -41,3 +41,4 @@ export {
   type WeeklyStats,
   type WeeklySuggestions,
 } from './telegram/format';
+export { PROFILE_TEMPLATE, ProfileInput } from './profile/input';

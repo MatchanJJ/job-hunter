@@ -49,6 +49,7 @@ export async function findUserBySub(
 ): Promise<{
   id: string;
   role: Role;
+  disabled: boolean;
   onboarded: boolean;
   hasGoogleToken: boolean;
 } | null> {
@@ -56,6 +57,7 @@ export async function findUserBySub(
     .select({
       id: users.id,
       role: users.role,
+      disabled: sql<boolean>`${users.status} = 'disabled'`,
       onboarded: present(users.onboardedAt),
       hasGoogleToken: present(googleConnections.userId),
     })

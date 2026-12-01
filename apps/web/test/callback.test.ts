@@ -113,6 +113,27 @@ describe('handleGoogleCallback', () => {
     expect(inv!.usedAt).toBeNull();
   });
 
+  it('disabled user cannot sign in', async () => {
+    const { db, deps } = await setup();
+    const code = await createInvite(db, null, null);
+    await handleGoogleCallback(deps, {
+      ...base,
+      refreshToken: REFRESH,
+      inviteCode: code,
+    });
+    await db.update(users).set({ status: 'disabled' });
+    const r = await handleGoogleCallback(deps, {
+      ...base,
+      refreshToken: 'new-token',
+    });
+    expect(r).toEqual({ kind: 'error', reason: 'disabled' });
+    const [g] = await db.select().from(googleConnections);
+    expect(decryptSecret(g!.refreshTokenEnc, g!.keyVersion, keyring)).toBe(
+      REFRESH,
+    );
+    expect(callbackRedirect(r, false)).toBe('/?error=disabled');
+  });
+
   it('existing user without stored or returned token → retry_consent', async () => {
     const { db, deps } = await setup();
     await db

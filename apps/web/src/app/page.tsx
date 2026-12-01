@@ -2,6 +2,7 @@
 const ERRORS: Record<string, string> = {
   invite: "That invite code doesn't work. Check it or ask for a new one.",
   cancelled: 'Google sign-in was cancelled.',
+  disabled: 'This account has been switched off. Ask Mark if that seems wrong.',
   no_refresh:
     "Google didn't give offline access — please try again and tick all boxes.",
 };

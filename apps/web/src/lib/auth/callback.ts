@@ -32,7 +32,10 @@ export type CallbackResult =
       role: Role;
       next: '/onboarding' | '/settings';
     }
-  | { kind: 'error'; reason: 'invite' | 'no_refresh' | 'retry_consent' };
+  | {
+      kind: 'error';
+      reason: 'invite' | 'no_refresh' | 'retry_consent' | 'disabled';
+    };
 
 const RETRY = { kind: 'error', reason: 'retry_consent' } as const;
 const INVITE = { kind: 'error', reason: 'invite' } as const;
@@ -62,6 +65,7 @@ export async function handleGoogleCallback(
   user ??= seed;
 
   if (user) {
+    if (user.disabled) return { kind: 'error', reason: 'disabled' };
     if (!token && !user.hasGoogleToken) return RETRY;
     if (seed) await setGoogleSub(db, seed.id, input.sub);
     if (token) await saveGoogleToken(db, user.id, token);
@@ -92,5 +96,5 @@ export function callbackRedirect(r: CallbackResult, retried: boolean): string {
   if (r.kind === 'ok') return r.next;
   if (r.reason === 'retry_consent' && !retried)
     return '/api/auth/google/start?consent=1';
-  return `/?error=${r.reason === 'invite' ? 'invite' : 'no_refresh'}`;
+  return `/?error=${r.reason === 'retry_consent' ? 'no_refresh' : r.reason}`;
 }

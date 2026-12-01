@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { startPollLoop } from '@/lib/poll-loop';
 import { pollTelegramLink, startTelegramLink } from './actions';
 
 type Phase = 'idle' | 'waiting' | 'timeout' | 'expired' | 'linked';
@@ -14,51 +15,58 @@ export function TelegramForm() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [username, setUsername] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+  const [starting, setStarting] = useState(false);
+  const stopRef = useRef<() => void>(undefined);
+  const mounted = useRef(true);
 
-  useEffect(() => () => clearInterval(timer.current), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stopRef.current?.();
+    };
+  }, []);
 
   async function open() {
-    clearInterval(timer.current);
+    if (starting) return;
+    stopRef.current?.();
     setError(false);
-    // Open synchronously-ish: a blank tab first keeps popup blockers happy.
+    setStarting(true);
+    // Open a blank tab inside the click so popup blockers allow it.
     const tab = window.open('', '_blank');
     let url: string;
     try {
       ({ url } = await startTelegramLink());
     } catch {
       tab?.close();
-      setError(true);
+      if (mounted.current) {
+        setError(true);
+        setStarting(false);
+      }
       return;
     }
     if (tab) {
       tab.opener = null;
       tab.location.href = url;
     } else window.open(url, '_blank', 'noopener');
+    if (!mounted.current) return;
+    setStarting(false);
     setPhase('waiting');
-    const started = Date.now();
-    timer.current = setInterval(() => void tick(), POLL_MS);
-    async function tick() {
-      if (Date.now() - started >= GIVE_UP_MS) {
-        clearInterval(timer.current);
-        setPhase('timeout');
-        return;
-      }
-      try {
-        const r = await pollTelegramLink();
-        if (r.linked) {
-          clearInterval(timer.current);
-          setUsername(r.username);
+    stopRef.current = startPollLoop({
+      poll: pollTelegramLink,
+      intervalMs: POLL_MS,
+      maxMs: GIVE_UP_MS,
+      onDone: (why, r) => {
+        if (!mounted.current) return;
+        if (why === 'linked') {
+          setUsername(r?.username ?? null);
           setPhase('linked');
-          setTimeout(() => router.push('/onboarding/done'), 1200);
-        } else if (r.expired) {
-          clearInterval(timer.current);
-          setPhase('expired');
-        }
-      } catch {
-        // transient failure: keep polling
-      }
-    }
+          setTimeout(() => {
+            if (mounted.current) router.push('/onboarding/done');
+          }, 1200);
+        } else setPhase(why);
+      },
+    });
   }
 
   const primary =
@@ -90,7 +98,12 @@ export function TelegramForm() {
         )}
       </p>
       {phase !== 'linked' && (
-        <button type="button" onClick={() => void open()} className={primary}>
+        <button
+          type="button"
+          onClick={() => void open()}
+          disabled={starting}
+          className={primary}
+        >
           {phase === 'timeout'
             ? 'Try again'
             : phase === 'expired'

@@ -1,0 +1,15 @@
+export const SHEET_HEADERS = [
+  'Job ID',
+  'Title',
+  'Score',
+  'Fit',
+  'Status',
+  'Salary',
+  'Type',
+  'Hours/wk',
+  'Reasons',
+  'Red flags',
+  'Link',
+  'Found',
+  'Updated',
+] as const;

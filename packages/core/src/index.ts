@@ -42,3 +42,10 @@ export {
   type WeeklySuggestions,
 } from './telegram/format';
 export { PROFILE_TEMPLATE, ProfileInput } from './profile/input';
+export { SHEET_HEADERS } from './sheets/columns';
+export {
+  GoogleAuthError,
+  createSheetsClient,
+  refreshAccessToken,
+  type SheetsClient,
+} from './sheets/client';

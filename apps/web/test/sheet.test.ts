@@ -8,7 +8,11 @@ import { createUserSheetFor } from '../src/lib/sheet';
 
 const keyring = new Map([[1, randomBytes(32)]]);
 
-async function setup(name = 'Ana Cruz', sheet?: { id: string; url: string }) {
+async function setup(
+  name = 'Ana Cruz',
+  sheet?: { id: string; url: string },
+  status: 'ok' | 'expired' = 'expired',
+) {
   const db = await freshDb();
   const [u] = await db
     .insert(users)
@@ -23,7 +27,7 @@ async function setup(name = 'Ana Cruz', sheet?: { id: string; url: string }) {
     scopes: 's',
     sheetId: sheet?.id,
     sheetUrl: sheet?.url,
-    status: 'expired',
+    status,
     lastError: 'old',
   });
   const calls = { create: [] as string[], refresh: [] as string[] };
@@ -107,7 +111,7 @@ describe('createUserSheetFor', () => {
   });
 
   it('invalid_grant → reconnect and status expired', async () => {
-    const { userId, deps, row } = await setup();
+    const { userId, deps, row } = await setup('Ana', undefined, 'ok');
     const res = await createUserSheetFor(
       {
         ...deps,

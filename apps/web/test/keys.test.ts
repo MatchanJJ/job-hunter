@@ -38,12 +38,21 @@ describe('saveLlmKeyFor', () => {
     expect(await saveLlmKeyFor(deps, userId, input)).toEqual({
       ok: true,
       last4: '1234',
+      rateLimited: true,
     });
     const [row] = await db
       .select()
       .from(llmKeys)
       .where(eq(llmKeys.userId, userId));
     expect(row).toMatchObject({ status: 'ok', priority: 1, provider: 'groq' });
+  });
+
+  it('ok key reports rateLimited false', async () => {
+    const { userId, deps } = await setup({ ok: true });
+    expect(await saveLlmKeyFor(deps, userId, input)).toMatchObject({
+      ok: true,
+      rateLimited: false,
+    });
   });
 
   it('stored ciphertext is not the key', async () => {

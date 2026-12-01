@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { saveLlmKey } from './actions';
 
 type Provider = 'groq' | 'gemini';
+type SavedKey = { last4: string; rateLimited: boolean };
 const NAME: Record<Provider, string> = { groq: 'Groq', gemini: 'Gemini' };
 
 function KeyField({
@@ -14,7 +15,7 @@ function KeyField({
 }: {
   provider: Provider;
   priority: 1 | 2;
-  onSaved: (last4: string) => void;
+  onSaved: (r: { last4: string; rateLimited: boolean }) => void;
 }) {
   const [apiKey, setApiKey] = useState('');
   const [show, setShow] = useState(false);
@@ -29,7 +30,7 @@ function KeyField({
       const r = await saveLlmKey({ provider, apiKey, priority });
       if (r.ok) {
         setApiKey('');
-        onSaved(r.last4);
+        onSaved(r);
       } else
         setError(
           r.error === 'invalid'
@@ -82,73 +83,112 @@ function KeyField({
   );
 }
 
+function Saved({
+  last4,
+  rateLimited,
+}: {
+  last4: string;
+  rateLimited: boolean;
+}) {
+  return (
+    <div aria-live="polite" className="mt-4">
+      <p className="text-success font-medium">✓ Saved ••••{last4}</p>
+      {rateLimited && (
+        <p className="text-muted mt-1 text-sm">
+          The key is valid but rate-limited right now. Saved — it&apos;ll work
+          once the limit resets.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function KeyForm() {
   const router = useRouter();
   const [provider, setProvider] = useState<Provider>('groq');
+  const [primary, setPrimary] = useState<SavedKey | null>(null);
   const [backup, setBackup] = useState(false);
-  const [backupLast4, setBackupLast4] = useState('');
+  const [backupSaved, setBackupSaved] = useState<SavedKey | null>(null);
   const other: Provider = provider === 'groq' ? 'gemini' : 'groq';
 
   return (
     <>
-      <fieldset className="border-line mt-6 grid grid-cols-2 gap-1 rounded-[10px] border p-1">
-        <legend className="sr-only">AI provider</legend>
-        {(['groq', 'gemini'] as const).map((p) => (
-          <label
-            key={p}
-            className={`flex h-10 cursor-pointer items-center justify-center rounded-lg has-[:focus-visible]:outline-2 ${
-              provider === p ? 'bg-primary text-surface' : ''
-            }`}
-          >
-            <input
-              type="radio"
-              name="provider"
-              value={p}
-              checked={provider === p}
-              onChange={() => setProvider(p)}
-              className="sr-only"
-            />
-            {NAME[p]}
-            {p === 'groq' && (
-              <span className="ml-2 text-xs opacity-80">easiest</span>
-            )}
-          </label>
-        ))}
-      </fieldset>
-      <KeyField
-        key={provider}
-        provider={provider}
-        priority={1}
-        onSaved={() => router.push('/onboarding/profile')}
-      />
+      {!primary && (
+        <fieldset className="border-line mt-6 grid grid-cols-2 gap-1 rounded-[10px] border p-1">
+          <legend className="sr-only">AI provider</legend>
+          {(['groq', 'gemini'] as const).map((p) => (
+            <label
+              key={p}
+              className={`flex h-10 cursor-pointer items-center justify-center rounded-lg has-[:focus-visible]:outline-2 ${
+                provider === p ? 'bg-primary text-surface' : ''
+              }`}
+            >
+              <input
+                type="radio"
+                name="provider"
+                value={p}
+                checked={provider === p}
+                onChange={() => setProvider(p)}
+                className="sr-only"
+              />
+              {NAME[p]}
+              {p === 'groq' && (
+                <span className="ml-2 text-xs opacity-80">easiest</span>
+              )}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {primary ? (
+        <Saved {...primary} />
+      ) : (
+        <KeyField
+          key={provider}
+          provider={provider}
+          priority={1}
+          onSaved={setPrimary}
+        />
+      )}
       <a
         href="/help/llm-keys"
         className="text-primary mt-4 inline-block underline"
       >
         How do I get a free key? (2 min)
       </a>
-      <div className="border-line mt-8 border-t pt-4">
-        {backupLast4 ? (
-          <p aria-live="polite">
-            Backup {NAME[other]} key saved (ends in {backupLast4}).
-          </p>
-        ) : backup ? (
-          <KeyField
-            key={other}
-            provider={other}
-            priority={2}
-            onSaved={setBackupLast4}
-          />
-        ) : (
+      {primary && (
+        <>
+          <div className="border-line mt-8 border-t pt-4">
+            {backupSaved ? (
+              <>
+                <p>Backup {NAME[other]} key:</p>
+                <Saved {...backupSaved} />
+              </>
+            ) : backup ? (
+              <KeyField
+                key={other}
+                provider={other}
+                priority={2}
+                onSaved={setBackupSaved}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBackup(true)}
+                className="text-primary underline"
+              >
+                + Add a backup key (optional)
+              </button>
+            )}
+          </div>
           <button
             type="button"
-            onClick={() => setBackup(true)}
-            className="text-primary underline"
+            onClick={() => router.push('/onboarding/profile')}
+            className="bg-primary text-surface mt-8 h-12 w-full rounded-[10px] font-medium"
           >
-            + Add a backup key (optional)
+            Continue
           </button>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 }

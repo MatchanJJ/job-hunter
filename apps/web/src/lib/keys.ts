@@ -14,7 +14,8 @@ export const keyInput = z.object({
 });
 
 export type SaveLlmKeyResult =
-  { ok: true; last4: string } | { ok: false; error: 'invalid' | 'network' };
+  | { ok: true; last4: string; rateLimited: boolean }
+  | { ok: false; error: 'invalid' | 'network' };
 
 export type KeyDeps = {
   db: Db;
@@ -45,5 +46,5 @@ export async function saveLlmKeyFor(
     model: DEFAULT_MODELS[provider],
     status: 'ok',
   });
-  return { ok: true, last4: last4(apiKey) };
+  return { ok: true, last4: last4(apiKey), rateLimited: !t.ok };
 }

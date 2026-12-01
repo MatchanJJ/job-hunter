@@ -1,11 +1,11 @@
 import { PROFILE_TEMPLATE } from '@jh/core';
-import { getSettingsView } from '@jh/db';
+import { getActiveRole, getSettingsView } from '@jh/db';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getDb } from '@/lib/db';
 import { guardStep } from '@/lib/step';
 import { ProfileForm } from '../onboarding/profile/ProfileForm';
-import { reconnectGoogle, setPaused } from './actions';
+import { setPaused } from './actions';
 import { CreateSheetButton, DeleteAccount, KeyRow } from './SettingsControls';
 
 type Pill = 'working' | 'attention' | 'unset';
@@ -59,6 +59,7 @@ const secondary =
 export default async function Settings() {
   const { uid } = await guardStep('settings');
   const v = await getSettingsView(getDb(), uid);
+  const isAdmin = (await getActiveRole(getDb(), uid)) === 'admin';
   const [k1, k2] = v.keys;
   const other = k1?.provider === 'gemini' ? 'groq' : 'gemini';
   const googleOk = v.google.status === 'ok' && !!v.google.sheetUrl;
@@ -145,11 +146,12 @@ export default async function Settings() {
               Open my sheet
             </a>
           )}
-          <form action={reconnectGoogle}>
-            <button type="submit" className={secondary}>
-              Reconnect
-            </button>
-          </form>
+          <a
+            href="/api/auth/google/start?consent=1&reconnect=1"
+            className={secondary}
+          >
+            Reconnect
+          </a>
         </div>
         {v.google.status === 'ok' && !v.google.sheetUrl && (
           <CreateSheetButton />
@@ -191,6 +193,21 @@ export default async function Settings() {
             {v.alertsPaused ? 'Resume alerts' : 'Pause alerts'}
           </button>
         </form>
+      </Card>
+
+      <Card title="Account">
+        <div className="mt-3 flex flex-wrap gap-2">
+          {isAdmin && (
+            <Link href="/admin" className={secondary}>
+              Admin
+            </Link>
+          )}
+          <form action="/api/auth/signout" method="post">
+            <button type="submit" className={secondary}>
+              Sign out
+            </button>
+          </form>
+        </div>
       </Card>
 
       <Card title="Danger zone">

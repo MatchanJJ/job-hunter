@@ -33,9 +33,13 @@ export function KeyRow({
   function remove() {
     setError('');
     start(async () => {
-      const r = await removeLlmKey(priority);
-      if (!r.ok) setError("You need at least one key, so this one can't go.");
-      router.refresh();
+      try {
+        const r = await removeLlmKey(priority);
+        if (!r.ok) setError("You need at least one key, so this one can't go.");
+        router.refresh();
+      } catch {
+        setError("Couldn't remove that key. Try again.");
+      }
     });
   }
 
@@ -108,14 +112,18 @@ export function CreateSheetButton() {
         onClick={() =>
           start(async () => {
             setError('');
-            const r = await createUserSheet();
-            if (r.ok) router.refresh();
-            else
-              setError(
-                r.error === 'reconnect'
-                  ? 'Google access expired. Reconnect first.'
-                  : "Couldn't create your sheet. Try again.",
-              );
+            try {
+              const r = await createUserSheet();
+              if (r.ok) router.refresh();
+              else
+                setError(
+                  r.error === 'reconnect'
+                    ? 'Google access expired. Reconnect first.'
+                    : "Couldn't create your sheet. Try again.",
+                );
+            } catch {
+              setError("Couldn't create your sheet. Try again.");
+            }
           })
         }
         className="bg-primary text-surface h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
@@ -153,8 +161,12 @@ export function DeleteAccount() {
         setError('');
         start(async () => {
           // On success the action redirects, so a return means it was refused.
-          const r = await deleteAccount(text);
-          if (!r.ok) setError('Type DELETE in capitals to confirm.');
+          try {
+            const r = await deleteAccount(text);
+            if (!r.ok) setError('Type DELETE in capitals to confirm.');
+          } catch {
+            setError("Couldn't delete your account. Try again.");
+          }
         });
       }}
       className="mt-3 flex flex-col gap-3"

@@ -71,9 +71,14 @@ const keysOf = async (db: Awaited<ReturnType<typeof freshDb>>) =>
   ).sort((a, b) => a.priority - b.priority);
 
 function fakeFetch(res: () => Promise<Response>) {
-  const calls: { url: string; body: string }[] = [];
+  const calls: { url: string; body: string; signal?: AbortSignal | null }[] =
+    [];
   const fetchFn = (async (url: string, init?: RequestInit) => {
-    calls.push({ url: String(url), body: String(init?.body) });
+    calls.push({
+      url: String(url),
+      body: String(init?.body),
+      signal: init?.signal,
+    });
     return res();
   }) as typeof fetch;
   return { calls, fetchFn };
@@ -177,6 +182,7 @@ describe('deleteAccountFor', () => {
     ).toEqual({ ok: true });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe('https://oauth2.googleapis.com/revoke');
+    expect(calls[0]!.signal).toBeInstanceOf(AbortSignal); // 5 s timeout
     expect(new URLSearchParams(calls[0]!.body).get('token')).toBe(REFRESH);
     expect(await db.select().from(users)).toHaveLength(0);
     expect(await db.select().from(userJobs)).toHaveLength(0);

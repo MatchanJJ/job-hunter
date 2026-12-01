@@ -45,6 +45,7 @@ export async function deleteAccountFor(
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ token }).toString(),
+        signal: AbortSignal.timeout(5000), // a timeout lands in the catch below
       });
       if (!res.ok) console.error('google revoke failed', res.status);
     } catch (e) {

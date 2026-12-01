@@ -22,11 +22,6 @@ export async function setPaused(paused: unknown): Promise<void> {
   revalidatePath('/settings');
 }
 
-export async function reconnectGoogle(): Promise<void> {
-  await requireUser();
-  redirect('/api/auth/google/start?consent=1&reconnect=1');
-}
-
 export async function deleteAccount(
   confirm: unknown,
 ): Promise<{ ok: false; error: 'confirm' }> {

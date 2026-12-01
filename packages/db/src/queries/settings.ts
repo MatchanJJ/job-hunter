@@ -25,7 +25,10 @@ export type SettingsView = {
     status: KeyStatus;
   }[];
   profile: Profile | null;
-  google: { status: 'ok' | 'expired' | 'revoked' | null; sheetUrl: string | null };
+  google: {
+    status: 'ok' | 'expired' | 'revoked' | null;
+    sheetUrl: string | null;
+  };
   telegram: { status: 'active' | 'blocked' | null; username: string | null };
   alertsPaused: boolean;
   /** `Infinity` = not searched while the shared list is full. */

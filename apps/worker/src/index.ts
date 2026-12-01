@@ -54,7 +54,10 @@ for (const ev of ['unhandledRejection', 'uncaughtException'] as const)
 
 // Long polling runs beside the cron; only the worker (never the CLI) polls.
 void bot
-  .start({ allowed_updates: ['message', 'callback_query'] })
+  .start({
+    allowed_updates: ['message', 'callback_query'],
+    onStart: (me) => log.info({ username: me.username }, 'bot polling started'),
+  })
   .catch((err: unknown) => {
     log.fatal(
       {

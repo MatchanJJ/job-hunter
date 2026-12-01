@@ -1,1 +1,41 @@
 @import 'tailwindcss';
+
+:root {
+  --ink: #0f172a;
+  --muted: #475569;
+  --surface: #ffffff;
+  --subtle: #f8fafc;
+  --line: #e2e8f0;
+  --primary: #2563eb;
+  --danger: #dc2626;
+  --success: #16a34a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --surface: #0f172a;
+    --subtle: #1e293b;
+    --line: #334155;
+    --primary: #60a5fa;
+    --danger: #f87171;
+    --success: #4ade80;
+  }
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Job Hunter' };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="bg-white text-neutral-900 antialiased">{children}</body>
+      <body className="bg-surface text-ink antialiased">{children}</body>
     </html>
   );
 }

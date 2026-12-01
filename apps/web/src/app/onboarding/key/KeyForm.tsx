@@ -27,7 +27,13 @@ export function KeyField({
     e.preventDefault();
     setError('');
     start(async () => {
-      const r = await saveLlmKey({ provider, apiKey, priority });
+      let r: Awaited<ReturnType<typeof saveLlmKey>>;
+      try {
+        r = await saveLlmKey({ provider, apiKey, priority });
+      } catch {
+        setError(`Couldn't reach ${NAME[provider]}. Try again.`);
+        return;
+      }
       if (r.ok) {
         setApiKey('');
         onSaved(r);

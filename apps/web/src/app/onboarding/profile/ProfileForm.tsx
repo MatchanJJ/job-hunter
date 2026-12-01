@@ -108,6 +108,7 @@ export function ProfileForm({
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
+  const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
   const set = <K extends keyof Values>(k: K, x: Values[K]) =>
     setV((p) => ({ ...p, [k]: x }));
@@ -115,8 +116,15 @@ export function ProfileForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setErrors({});
+    setFailed(false);
     start(async () => {
-      const r = await saveProfile(v);
+      let r: Awaited<ReturnType<typeof saveProfile>>;
+      try {
+        r = await saveProfile(v);
+      } catch {
+        setFailed(true);
+        return;
+      }
       if (r.ok) {
         router.push(next);
         router.refresh();
@@ -178,10 +186,13 @@ export function ProfileForm({
         <Errs id="min-score-err" errs={errors.minScore} />
       </div>
 
+      <p role="alert" aria-live="polite" className="text-danger mt-4 text-sm">
+        {failed && "Couldn't save. Try again."}
+      </p>
       <button
         type="submit"
         disabled={pending}
-        className="bg-primary text-surface mt-8 h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
+        className="bg-primary text-surface mt-4 h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
       >
         {pending ? 'Saving…' : submitLabel}
       </button>

@@ -15,9 +15,13 @@ export function SheetForm({ initialUrl }: { initialUrl: string | null }) {
   function create() {
     setProblem(null);
     start(async () => {
-      const r = await createUserSheet();
-      if (r.ok) setUrl(r.url);
-      else setProblem(r.error);
+      try {
+        const r = await createUserSheet();
+        if (r.ok) setUrl(r.url);
+        else setProblem(r.error);
+      } catch {
+        setProblem('retry');
+      }
     });
   }
 

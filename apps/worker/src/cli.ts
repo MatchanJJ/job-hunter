@@ -7,6 +7,7 @@ const names = [
   'digest',
   'expire',
   'score',
+  'sheetSync',
   'weekly',
 ] as const;
 

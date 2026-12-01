@@ -43,6 +43,8 @@ async function setup(
     exists: async () => exists,
     append: async () => ({ firstRow: 2 }),
     update: async () => {},
+    clear: async () => {},
+    readIds: async () => [],
   };
   const deps = {
     db,

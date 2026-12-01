@@ -1,7 +1,9 @@
 import {
   createLogger,
   createPoliteFetcher,
+  createSheetsClient,
   parseKeyring,
+  refreshAccessToken,
   scoreBatch,
   suggestKeywords,
   type InlineKeyboard,
@@ -15,6 +17,7 @@ import { runDaily } from './jobs/daily';
 import { runDigest } from './jobs/digest';
 import { runExpire } from './jobs/expire';
 import { runScore } from './jobs/score';
+import { runSheetSync } from './jobs/sheetSync';
 import { runWeekly } from './jobs/weekly';
 import { loadWorkerEnv } from './env';
 import { createNotifier } from './lib/notify';
@@ -52,6 +55,7 @@ export function createContext() {
     userAgent: env.CRAWL_USER_AGENT,
   });
   const keyring = parseKeyring(env.ENCRYPTION_KEYS);
+  const sheetAlerts = new Map<string, number>(); // daily admin-alert throttle for sheet sync
   const stage = {
     expire: () => withRun(db, notifier, log, 'expire', () => runExpire({ db })),
     collect: () =>
@@ -100,6 +104,26 @@ export function createContext() {
           }),
         ),
       ),
+    sheetSync: () =>
+      withRun(db, notifier, log, 'sheet_sync', async (stats) =>
+        Object.assign(
+          stats,
+          await runSheetSync({
+            db,
+            keyring,
+            notifier,
+            log,
+            appUrl: env.APP_URL,
+            alerted: sheetAlerts,
+            google: {
+              clientId: env.GOOGLE_CLIENT_ID,
+              clientSecret: env.GOOGLE_CLIENT_SECRET,
+              refresh: refreshAccessToken,
+              client: (token) => createSheetsClient(token),
+            },
+          }),
+        ),
+      ),
   };
   // Every entry point shares the 'daily' lock so nothing overlaps the cron.
   const locked =
@@ -109,7 +133,7 @@ export function createContext() {
       if (r === 'locked') log.warn('skipped: lock held');
       return r;
     };
-  // Digest and weekly never overlap the pipeline, so they hold their own locks.
+  // Digest, weekly and sheet sync never block the pipeline, so they hold their own locks.
   const lockedAs =
     <T>(name: string, fn: () => Promise<T>) =>
     async () => {
@@ -124,6 +148,7 @@ export function createContext() {
     jobs: {
       digest: lockedAs('digest', stage.digest),
       weekly: lockedAs('weekly', stage.weekly),
+      sheetSync: lockedAs('sheet_sync', stage.sheetSync),
       collect: locked(stage.collect),
       expire: locked(stage.expire),
       score: locked(stage.score),

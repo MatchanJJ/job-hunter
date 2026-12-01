@@ -44,9 +44,11 @@ export {
 } from './telegram/format';
 export { PROFILE_TEMPLATE, ProfileInput } from './profile/input';
 export { SHEET_HEADERS } from './sheets/columns';
+export { toSheetRow, type SheetJob, type SheetUserJob } from './sheets/rows';
 export {
   GoogleAuthError,
   createSheetsClient,
+  googleErrorStatus,
   refreshAccessToken,
   type SheetsClient,
 } from './sheets/client';

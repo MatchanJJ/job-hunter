@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { googleConnections, userJobs, users } from '../schema';
 
@@ -46,7 +46,12 @@ export async function saveGoogleSheet(
       .where(eq(googleConnections.userId, userId));
     await tx
       .update(userJobs)
-      .set({ sheetRow: null, syncedAt: null })
+      // keep updated_at: the sheet's "Updated" column shows the job's last change
+      .set({
+        sheetRow: null,
+        syncedAt: null,
+        updatedAt: sql`${userJobs.updatedAt}`,
+      })
       .where(eq(userJobs.userId, userId));
   });
 }

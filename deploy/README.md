@@ -153,3 +153,32 @@ Scoring decrypts each user's stored API keys with one master keyring, `ENCRYPTIO
    ```
 
    In Neon: `select ok, stats from runs where stage = 'score' order by started_at desc limit 1;` Expect `ok = true` and `scored > 0` (it can take several minutes: requests on one key are spaced 45 s apart).
+
+## 10. Phase 3: the new Telegram bot
+
+The worker talks to everyone through one new bot that uses long polling, so it needs no public URL. Your old n8n bot keeps working until cutover. **The worker refuses to start without `TELEGRAM_BOT_TOKEN`, so add it to the VM before merging the Phase 3 PR.**
+
+1. In Telegram, open **@BotFather** and send `/newbot`. Pick a display name (for example "Job Hunter") and a username ending in `bot`. BotFather replies with a token like `123456789:AA…`. Save it in your password manager and treat it like a password: anyone with it controls the bot.
+
+2. On the VM, add it to `/opt/job-hunter/.env` with an editor (`nano /opt/job-hunter/.env`):
+
+   ```
+   TELEGRAM_BOT_TOKEN=<token from BotFather>
+   ```
+
+3. Merge the Phase 3 PR (outside 07:45–08:30 PHT) and check **Deploy worker** is green. `docker compose ps` should show the worker `Up`, not `Restarting`, and `docker compose logs --tail 20 worker` should show no `Invalid env` and no `"code":401` (wrong token) or `"code":409` (another poller). Telegram allows only one poller per bot, so never run the worker on your PC with the same token while the VM runs it (you'd see `409 Conflict`).
+
+4. Link your chat from a local checkout, in **PowerShell**:
+
+   ```powershell
+   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
+   $env:TELEGRAM_BOT_USERNAME = '<your_bot_username>'
+   pnpm tsx scripts/dev-link-token.ts --email <your-email>
+   Remove-Item Env:DATABASE_URL, Env:TELEGRAM_BOT_USERNAME
+   ```
+
+   It prints one line, `https://t.me/<your_bot_username>?start=<token>`. Open it on your phone within 30 minutes and press **Start**. The bot answers "Linked! I'll message you when a strong match shows up. First search: tomorrow 8 AM. Commands: /top /stats /pause /help".
+
+5. Make yourself the admin so failure alerts ("🚨 collect failed", "0 jobs", decrypt problems) reach your chat. In the Neon SQL editor: `update users set role = 'admin' where email = '<your-email>';`
+
+6. Try `/top` and `/stats`. The first 08:00 run after linking sends every strong match not yet alerted from the last 10 days at once, about one message per second; after that, only new ones. From now on, strong matches arrive after the 08:00 run, the digest at 8 PM, and the weekly report on Sundays at 6 PM. `/pause` stops alerts, the digest and the weekly report; scoring continues.

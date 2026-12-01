@@ -16,7 +16,7 @@ export type Notifier = {
 const MANILA_OFFSET_MS = 8 * 3600_000; // Asia/Manila is UTC+8 year-round (no DST).
 const DAY_MS = 24 * 3600_000;
 
-function manilaDayStart(now: Date): Date {
+export function manilaDayStart(now: Date): Date {
   const local = now.getTime() + MANILA_OFFSET_MS;
   return new Date(local - (local % DAY_MS) - MANILA_OFFSET_MS);
 }
@@ -34,8 +34,14 @@ export function createNotifier(
       const t = now();
       if (!(await claimNotice(db, userId, kind, t, manilaDayStart(t))))
         return false;
-      await sendMessage(chatId, text);
-      return true;
+      try {
+        await sendMessage(chatId, text);
+        return true;
+      } catch (err) {
+        // A failed notice must never abort the caller's scoring; no error text (may echo the token).
+        log.warn({ kind, type: (err as Error).name }, 'notice send failed');
+        return false;
+      }
     },
     async notifyAdmins(text) {
       try {

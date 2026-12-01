@@ -90,6 +90,19 @@ describe('withRun failure path', () => {
     await db.$client.query('ALTER TABLE runs_x RENAME TO runs');
   });
 
+  it('escapes the error message in the admin alert', async () => {
+    const db = await freshDb();
+    const notifyAdmins = vi.fn(async () => {});
+    await expect(
+      withRun(db, { notifyAdmins }, log, 'score', async () => {
+        throw new Error('bad <b> & "x"');
+      }),
+    ).rejects.toThrow();
+    expect(notifyAdmins).toHaveBeenCalledWith(
+      '🚨 score failed: bad &lt;b&gt; &amp; &quot;x&quot;',
+    );
+  });
+
   it('records partial stats on failure', async () => {
     const db = await freshDb();
     await expect(
@@ -124,6 +137,20 @@ describe('notify', () => {
     expect(await n.notify(uid, 'llm_key', 'd')).toBe(true);
     expect(sent.map((s) => s[1])).toEqual(['a', 'c', 'd']);
     expect(await db.select().from(notices)).toHaveLength(2);
+  });
+
+  it('notify returns false instead of throwing when the send fails', async () => {
+    const db = await freshDb();
+    const uid = await seedUser(db, 1);
+    const n = createNotifier(
+      db,
+      async () => {
+        throw new Error('403 blocked');
+      },
+      () => new Date(),
+      log,
+    );
+    await expect(n.notify(uid, 'llm_key', 'a')).resolves.toBe(false);
   });
 
   it('notifyAdmins reaches active admins only and never throws', async () => {

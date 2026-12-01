@@ -22,5 +22,22 @@ export { prefilter } from './match/prefilter';
 export { LlmError, type Provider } from './llm/errors';
 export { PAGE_TEXT_LIMIT, buildScoringPrompt } from './llm/prompt';
 export { ScoreEntry, ScoreResponse, parseEntries } from './llm/schema';
-export { LLM_TIMEOUT_MS, scoreBatch } from './llm/scoreBatch';
+export { LLM_TIMEOUT_MS, callLlmJson, scoreBatch } from './llm/scoreBatch';
+export { suggestKeywords } from './llm/suggestKeywords';
 export { testLlmKey } from './llm/testKey';
+export {
+  callbackData,
+  decidedKeyboard,
+  escapeHtml,
+  formatAlert,
+  formatDigest,
+  formatWeekly,
+  parseCallback,
+  splitMessages,
+  type AlertJob,
+  type Decision,
+  type DigestJob,
+  type InlineKeyboard,
+  type WeeklyStats,
+  type WeeklySuggestions,
+} from './telegram/format';

@@ -1,4 +1,4 @@
-import type { Role } from '@jh/db';
+import { getActiveRole, type Db, type Role } from '@jh/db';
 import { jwtVerify, SignJWT } from 'jose';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -64,8 +64,17 @@ export async function readSession(): Promise<Session | null> {
   return verifySession(token, env().SESSION_SECRET);
 }
 
+/** A session whose user was deleted or disabled counts as signed out. */
+export async function activeSession(
+  db: Db,
+  s: Session | null,
+): Promise<Session | null> {
+  return s && (await getActiveRole(db, s.uid)) ? s : null;
+}
+
 export async function requireUser(): Promise<Session> {
-  const s = await readSession();
+  const session = await readSession(); // cookies() first: keeps pages dynamic at build
+  const s = await activeSession(getDb(), session);
   if (!s) redirect('/');
   return s;
 }

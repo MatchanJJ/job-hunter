@@ -5,3 +5,4 @@ dist
 coverage
 .next
 .superpowers/
+next-env.d.ts

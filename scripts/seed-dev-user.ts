@@ -29,8 +29,8 @@ import { eq } from 'drizzle-orm';
 import {
   createDb,
   llmKeys,
-  profiles,
   upsertLlmKey,
+  upsertProfile,
   users,
   type Db,
 } from '@jh/db';
@@ -72,16 +72,11 @@ export async function seedUser(
       set: { name: i.name, status: 'active', updatedAt: new Date() },
     })
     .returning({ id: users.id });
-  const row = {
+  await upsertProfile(db, u!.id, {
     profileText: i.profileText,
     keywords,
-    ...(excludeTerms && { excludeTerms }),
-    updatedAt: new Date(),
-  };
-  await db
-    .insert(profiles)
-    .values({ userId: u!.id, ...row })
-    .onConflictDoUpdate({ target: profiles.userId, set: row });
+    excludeTerms,
+  });
   return { userId: u!.id, keywords: keywords.length };
 }
 

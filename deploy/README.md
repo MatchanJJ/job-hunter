@@ -220,3 +220,22 @@ The web app runs on Vercel and shares the Neon database with the worker. You cre
 7. **Sign yourself in.** Open `<app-url>` and press **Continue with Google** with the same Google account email you seeded (§5). No invite code is needed: the app takes over your seeded account, so your keys, profile and Telegram link stay. Google shows the consent screen; allow everything. You land on the sheet step: press **Create my sheet**, then continue through Telegram (already linked, so press **Open Telegram** only if you want to re-link) to **You're set**. Expected: done in a few minutes, and a "Job Hunter — <your first name>" sheet in your Drive. It stays empty until Phase 5 adds the sheet sync.
 
 8. **Admin and invites.** Open `<app-url>/admin` (only your admin account can see it; everyone else gets "not found"). **Create code** makes an invite valid for 7 days by default and shows the link to send, `<app-url>/?invite=<code>`. From a local checkout you can also print a never-expiring code: ` DATABASE_URL='<your-neon-direct-url>' pnpm --filter @jh/db invite:create`.
+
+## 12. Phase 5: sheet sync
+
+Every 5 minutes the worker copies each user's scored jobs and button presses into their Google Sheet. It refreshes each user's Google access with the same OAuth client as the web app, so **the worker refuses to start without the client ID and secret. Add them to the VM before merging the Phase 5 PR.**
+
+1. On the VM, add both with an editor (`nano /opt/job-hunter/.env`), using the same values as on Vercel (§11 step 3):
+
+   ```
+   GOOGLE_CLIENT_ID=<same as Vercel>
+   GOOGLE_CLIENT_SECRET=<same as Vercel>
+   ```
+
+2. Merge the Phase 5 PR (outside 07:45–08:30 PHT) and check **Deploy worker** is green. Deploy recreates the container, so it picks up the new lines. If you ever edit `.env` by hand later, run `docker compose up -d --force-recreate worker`: a plain restart keeps the old values.
+
+3. Check: `docker compose ps` shows the worker `Up`, and `docker compose logs --tail 20 worker` shows no `Invalid env`.
+
+4. Within 10 minutes your sheet fills with your scored jobs. Press **Applied**, **Save** or **Skip** on an alert in Telegram; the row's Status changes in the sheet within 10 minutes. In Neon: `select ok, stats from runs where stage = 'sheet_sync' order by started_at desc limit 1;` shows the last run.
+
+Edits you make in the sheet are overwritten on the next change to that job. Use the Telegram buttons to change a job's status.

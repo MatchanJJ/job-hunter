@@ -31,6 +31,8 @@ export async function GET(req: NextRequest) {
   res.cookies.set('oauth_state', state, OAUTH_COOKIE);
   res.cookies.set('oauth_verifier', verifier, OAUTH_COOKIE);
   if (invite) res.cookies.set('invite', invite, OAUTH_COOKIE);
+  if (params.get('reconnect') === '1')
+    res.cookies.set('oauth_reconnect', '1', OAUTH_COOKIE);
   if (consent) res.cookies.set('oauth_retried', '1', OAUTH_COOKIE);
   else res.cookies.delete('oauth_retried');
   return res;

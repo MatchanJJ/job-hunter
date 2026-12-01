@@ -8,7 +8,7 @@ type Provider = 'groq' | 'gemini';
 type SavedKey = { last4: string; rateLimited: boolean };
 const NAME: Record<Provider, string> = { groq: 'Groq', gemini: 'Gemini' };
 
-function KeyField({
+export function KeyField({
   provider,
   priority,
   onSaved,

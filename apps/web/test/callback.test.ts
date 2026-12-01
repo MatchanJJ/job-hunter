@@ -1,6 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { decryptSecret } from '@jh/core';
-import { createInvite, googleConnections, inviteCodes, users } from '@jh/db';
+import {
+  createInvite,
+  googleConnections,
+  inviteCodes,
+  jobs,
+  userJobs,
+  users,
+} from '@jh/db';
 import { freshDb } from '@jh/db/test';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -101,6 +108,41 @@ describe('handleGoogleCallback', () => {
       'new-token',
     );
     expect(g!.status).toBe('ok');
+  });
+
+  it('reconnect resets sheet sync and returns to settings', async () => {
+    const { db, deps } = await setup();
+    const code = await createInvite(db, null, null);
+    const first = await handleGoogleCallback(deps, {
+      ...base,
+      refreshToken: REFRESH,
+      inviteCode: code,
+    });
+    const userId = first.kind === 'ok' ? first.userId : '';
+    await db
+      .insert(jobs)
+      .values({ id: 'ojph_1', url: 'https://x', title: 't' });
+    await db
+      .insert(userJobs)
+      .values({ userId, jobId: 'ojph_1', sheetRow: 5, syncedAt: NOW });
+    const rowState = async () =>
+      (
+        await db
+          .select({ sheetRow: userJobs.sheetRow, syncedAt: userJobs.syncedAt })
+          .from(userJobs)
+      )[0];
+
+    // A plain sign-in leaves sync state alone.
+    await handleGoogleCallback(deps, { ...base, refreshToken: 'other' });
+    expect(await rowState()).toEqual({ sheetRow: 5, syncedAt: NOW });
+
+    const r = await handleGoogleCallback(deps, {
+      ...base,
+      refreshToken: 'new-token',
+      reconnect: true,
+    });
+    expect(r).toMatchObject({ kind: 'ok', next: '/settings' });
+    expect(await rowState()).toEqual({ sheetRow: null, syncedAt: null });
   });
 
   it('new user without refresh token → retry_consent, invite not consumed', async () => {

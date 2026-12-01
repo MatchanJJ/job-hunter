@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
   const done = (res: NextResponse) => {
     res.cookies.delete('invite');
     res.cookies.delete('oauth_retried');
+    res.cookies.delete('oauth_reconnect');
     return res;
   };
 
@@ -66,6 +67,7 @@ export async function GET(req: NextRequest) {
       refreshToken: tokens.refreshToken,
       scopes: tokens.scopes,
       inviteCode: cookies.get('invite')?.value,
+      reconnect: cookies.has('oauth_reconnect'),
     },
   );
   const retried = cookies.has('oauth_retried');

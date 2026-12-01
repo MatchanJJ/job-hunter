@@ -2,6 +2,7 @@ import { encryptSecret } from '@jh/core';
 import {
   createInvitedUser,
   findUserBySub,
+  resetSheetSync,
   saveGoogleToken,
   setGoogleSub,
   type Db,
@@ -23,6 +24,8 @@ export type CallbackInput = {
   refreshToken?: string;
   scopes: string;
   inviteCode?: string;
+  /** Set by Settings → Reconnect Google (R74). */
+  reconnect?: boolean;
 };
 
 export type CallbackResult =
@@ -69,11 +72,13 @@ export async function handleGoogleCallback(
     if (!token && !user.hasGoogleToken) return RETRY;
     if (seed) await setGoogleSub(db, seed.id, input.sub);
     if (token) await saveGoogleToken(db, user.id, token);
+    const reconnected = !!token && input.reconnect === true;
+    if (reconnected) await resetSheetSync(db, user.id);
     return {
       kind: 'ok',
       userId: user.id,
       role: user.role,
-      next: user.onboarded ? '/settings' : '/onboarding',
+      next: user.onboarded || reconnected ? '/settings' : '/onboarding',
     };
   }
 

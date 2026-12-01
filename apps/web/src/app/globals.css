@@ -9,6 +9,7 @@
   --primary: #2563eb;
   --danger: #dc2626;
   --success: #16a34a;
+  --warning: #d97706;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,6 +22,7 @@
     --primary: #60a5fa;
     --danger: #f87171;
     --success: #4ade80;
+    --warning: #fbbf24;
   }
 }
 
@@ -33,6 +35,7 @@
   --color-primary: var(--primary);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 :focus-visible {

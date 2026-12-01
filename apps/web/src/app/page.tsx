@@ -10,12 +10,17 @@ const ERRORS: Record<string, string> = {
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; invite?: string }>;
+  searchParams: Promise<{ error?: string; invite?: string; deleted?: string }>;
 }) {
-  const { error, invite } = await searchParams;
+  const { error, invite, deleted } = await searchParams;
   return (
     <main className="mx-auto max-w-md p-6">
       <h1 className="text-2xl font-semibold">Job Hunter</h1>
+      {deleted === '1' && (
+        <p role="status" className="mt-4">
+          Your account is deleted. Your Google Sheet stays in your Drive.
+        </p>
+      )}
       {error && ERRORS[error] && (
         <p role="alert" className="mt-4 text-red-700">
           {ERRORS[error]}

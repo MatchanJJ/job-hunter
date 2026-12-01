@@ -96,7 +96,15 @@ function Chips({
   );
 }
 
-export function ProfileForm({ initial }: { initial: Values }) {
+export function ProfileForm({
+  initial,
+  next = '/onboarding/sheet',
+  submitLabel = 'Save & continue',
+}: {
+  initial: Values;
+  next?: string;
+  submitLabel?: string;
+}) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
@@ -109,8 +117,10 @@ export function ProfileForm({ initial }: { initial: Values }) {
     setErrors({});
     start(async () => {
       const r = await saveProfile(v);
-      if (r.ok) router.push('/onboarding/sheet');
-      else setErrors(r.fieldErrors);
+      if (r.ok) {
+        router.push(next);
+        router.refresh();
+      } else setErrors(r.fieldErrors);
     });
   }
 
@@ -173,7 +183,7 @@ export function ProfileForm({ initial }: { initial: Values }) {
         disabled={pending}
         className="bg-primary text-surface mt-8 h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
       >
-        {pending ? 'Saving…' : 'Save & continue'}
+        {pending ? 'Saving…' : submitLabel}
       </button>
     </form>
   );

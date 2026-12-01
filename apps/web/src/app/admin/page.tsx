@@ -41,12 +41,13 @@ const Pill = ({
 );
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
+  const id = `card-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   return (
     <section
-      aria-labelledby={title}
+      aria-labelledby={id}
       className="border-line bg-surface mt-4 rounded-xl border p-4 shadow-sm"
     >
-      <h2 id={title} className="text-xl font-semibold">
+      <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
       {children}

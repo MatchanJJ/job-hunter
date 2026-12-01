@@ -35,9 +35,7 @@ export function registerCommands(bot: Composer<C>, deps: Deps): void {
   const invite = (ctx: C) =>
     reply(
       ctx,
-      appUrl
-        ? `Hi! Job Hunter is invite-only. Sign up at ${escapeHtml(appUrl)}.`
-        : 'Hi! Job Hunter is invite-only.',
+      `Hi! Job Hunter is invite-only. Sign up at ${escapeHtml(appUrl)}.`,
     );
   // Unlinked chats get the invite for everything; handlers only run for linked users.
   const linked =
@@ -118,14 +116,7 @@ export function registerCommands(bot: Composer<C>, deps: Deps): void {
   );
   bot.command(
     'settings',
-    linked((ctx) =>
-      reply(
-        ctx,
-        appUrl
-          ? `${escapeHtml(appUrl.replace(/\/$/, ''))}/settings`
-          : 'The settings page is coming soon.',
-      ),
-    ),
+    linked((ctx) => reply(ctx, `${escapeHtml(appUrl)}/settings`)),
   );
 
   // /help, unknown commands and any other message.

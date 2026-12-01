@@ -29,7 +29,7 @@ export type ScoreDeps = {
   notifier: Notifier;
   log: Logger;
   llm: { scoreBatch: typeof scoreBatch };
-  appUrl?: string;
+  appUrl: string;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   concurrency?: number;
@@ -190,7 +190,7 @@ export async function runScore(deps: ScoreDeps): Promise<{
     const name = NAME[provider];
     const text =
       kind === 'invalid'
-        ? `⚠️ Your ${name} key stopped working, so scoring is paused. Replace it${deps.appUrl ? `: ${deps.appUrl}/settings` : '.'}`
+        ? `⚠️ Your ${name} key stopped working, so scoring is paused. Replace it: ${deps.appUrl}/settings`
         : `Your ${name} key hit its daily limit. Unscored jobs will retry tomorrow.`;
     await deps.notifier.notify(userId, 'llm_key', text);
   }

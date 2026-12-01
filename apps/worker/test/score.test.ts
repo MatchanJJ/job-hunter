@@ -108,6 +108,7 @@ function deps(
     keyring,
     log,
     llm,
+    appUrl: 'https://app.test',
     notifier: {
       notify: vi.fn(async () => true),
       notifyAdmins: vi.fn(async () => {}),
@@ -281,7 +282,7 @@ describe('runScore', () => {
     const llm = fakeLlm(clock, () => {
       throw new LlmError('invalid', 'x');
     });
-    const d = { ...deps(db, llm, clock), notifier, appUrl: undefined };
+    const d = { ...deps(db, llm, clock), notifier };
     await runScore(d);
     const [k] = await db.select().from(llmKeys).where(eq(llmKeys.userId, uid));
     expect(k!.status).toBe('invalid');
@@ -293,7 +294,7 @@ describe('runScore', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(
       101,
-      '⚠️ Your Groq key stopped working, so scoring is paused. Replace it.',
+      '⚠️ Your Groq key stopped working, so scoring is paused. Replace it: https://app.test/settings',
     );
   });
 

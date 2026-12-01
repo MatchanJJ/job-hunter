@@ -24,7 +24,11 @@ const NOT_YOURS = "This job isn't on your list.";
 
 type Call = { method: string; payload: Record<string, unknown> };
 
-function harness(db: Db, appUrl?: string, opts: { failEdit?: boolean } = {}) {
+function harness(
+  db: Db,
+  appUrl = 'https://app.test',
+  opts: { failEdit?: boolean } = {},
+) {
   const bot: Bot = createBot('123:fake', { db, log, appUrl, now: () => NOW });
   bot.botInfo = {
     id: 1,
@@ -196,19 +200,6 @@ describe('bot', () => {
       'Hi! Job Hunter is invite-only. Sign up at https://app.test.',
       'Hi! Job Hunter is invite-only. Sign up at https://app.test.',
     ]);
-  });
-
-  it('R46: copy without APP_URL omits the link', async () => {
-    const db = await freshDb();
-    const uid = await seedUser(db, 1);
-    const h = harness(db);
-    await h.text('/start', 5);
-    await h.text('/settings', 1001);
-    expect(h.sent().map((s) => s.text)).toEqual([
-      INVITE,
-      'The settings page is coming soon.',
-    ]);
-    expect(uid).toBeTruthy();
   });
 
   it('/start without token and /settings for a linked user', async () => {

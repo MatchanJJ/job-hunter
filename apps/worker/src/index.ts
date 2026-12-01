@@ -42,6 +42,15 @@ const sheetSyncTask = cron.schedule(
   },
   manila,
 );
+const housekeepingTask = cron.schedule(
+  '30 3 * * *',
+  () => {
+    void jobs
+      .housekeeping()
+      .catch((err: unknown) => log.error({ err }, 'housekeeping failed'));
+  },
+  manila,
+);
 
 const shutdown = (): void => {
   void (async () => {
@@ -49,6 +58,7 @@ const shutdown = (): void => {
     await digestTask.stop();
     await weeklyTask.stop();
     await sheetSyncTask.stop();
+    await housekeepingTask.stop();
     await bot.stop();
     await db.$client.end();
     process.exit(0);

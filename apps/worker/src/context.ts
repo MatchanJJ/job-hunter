@@ -15,6 +15,7 @@ import { runAlert } from './jobs/alert';
 import { runCollect } from './jobs/collect';
 import { runDaily } from './jobs/daily';
 import { runDigest } from './jobs/digest';
+import { runHousekeeping } from './jobs/housekeeping';
 import { runExpire } from './jobs/expire';
 import { runScore } from './jobs/score';
 import { runSheetSync } from './jobs/sheetSync';
@@ -104,6 +105,10 @@ export function createContext() {
           }),
         ),
       ),
+    housekeeping: () =>
+      withRun(db, notifier, log, 'housekeeping', async (stats) =>
+        Object.assign(stats, await runHousekeeping({ db })),
+      ),
     sheetSync: () =>
       withRun(db, notifier, log, 'sheet_sync', async (stats) =>
         Object.assign(
@@ -149,6 +154,7 @@ export function createContext() {
       digest: lockedAs('digest', stage.digest),
       weekly: lockedAs('weekly', stage.weekly),
       sheetSync: lockedAs('sheet_sync', stage.sheetSync),
+      housekeeping: lockedAs('housekeeping', stage.housekeeping),
       collect: locked(stage.collect),
       expire: locked(stage.expire),
       score: locked(stage.score),

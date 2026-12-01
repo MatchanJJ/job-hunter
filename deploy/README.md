@@ -236,6 +236,8 @@ Every 5 minutes the worker copies each user's scored jobs and button presses int
 
 3. Check: `docker compose ps` shows the worker `Up`, and `docker compose logs --tail 20 worker` shows no `Invalid env`.
 
-4. Within 10 minutes your sheet fills with your scored jobs. Press **Applied**, **Save** or **Skip** on an alert in Telegram; the row's Status changes in the sheet within 10 minutes. In Neon: `select ok, stats from runs where stage = 'sheet_sync' order by started_at desc limit 1;` shows the last run.
+4. Your sheet fills with your scored jobs, up to 500 rows every 5 minutes (a big backlog takes a few rounds). Press **Applied**, **Save** or **Skip** on an alert in Telegram; the row's Status changes in the sheet within 10 minutes. In Neon: `select ok, stats from runs where stage = 'sheet_sync' order by started_at desc limit 1;` shows the last run.
 
 Edits you make in the sheet are overwritten on the next change to that job. Use the Telegram buttons to change a job's status.
+
+5. **Check Neon usage in the first week.** The sync touches the database every 5 minutes, so Neon's compute rarely gets to sleep. Open Neon → your project → **Usage** after a few days and compare the compute hours with your plan's monthly allowance. If it's on track to run out, tell me: the fix is one schedule change (for example every 15 minutes, 7 AM to midnight only).

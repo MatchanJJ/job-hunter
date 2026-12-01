@@ -6,6 +6,7 @@ import {
   findUserByTgUser,
   getTelegramLink,
   jobs,
+  latestLinkTokenState,
   linkTokens,
   markActive,
   markBlocked,
@@ -241,5 +242,20 @@ describe('telegram queries', () => {
     expect(rb.status).toBe('alerted');
     expect(rb.decidedAt).toBeNull();
     expect(rb.syncedAt).toEqual(NOW);
+  });
+});
+
+describe('latestLinkTokenState', () => {
+  it('null without tokens; reports the newest token only', async () => {
+    const db = await freshDb();
+    const uid = await seedUser(db);
+    expect(await latestLinkTokenState(db, uid)).toBeNull();
+    const old = await createLinkToken(db, uid, NOW);
+    await redeemLinkToken(db, old, { chatId: 1, tgUserId: 1 }, NOW);
+    await createLinkToken(db, uid, min(5));
+    expect(await latestLinkTokenState(db, uid)).toEqual({
+      usedAt: null,
+      expiresAt: min(35),
+    });
   });
 });

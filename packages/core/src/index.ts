@@ -12,6 +12,7 @@ export { DEFAULT_MODELS } from './llm/models';
 export { parseSearchPage, type SearchHit } from './scrape/parseSearchPage';
 export { parseJobPage, type JobDetail } from './scrape/parseJobPage';
 export {
+  COLLECT_KEYWORD_CAP,
   keywordFrequency,
   normalizeKeyword,
   planKeywords,

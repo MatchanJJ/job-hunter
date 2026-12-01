@@ -1,4 +1,5 @@
 import {
+  COLLECT_KEYWORD_CAP,
   FetchError,
   planKeywords,
   parseJobPage,
@@ -44,7 +45,7 @@ export async function runCollect(deps: {
   const { db, fetcher, notifier, log } = deps;
   const inputs = await listActiveKeywordInputs(db);
   const runIndex = await countCollectRuns(db);
-  const keywords = planKeywords(inputs, deps.keywordCap ?? 25, runIndex);
+  const keywords = planKeywords(inputs, deps.keywordCap ?? COLLECT_KEYWORD_CAP, runIndex);
   const stats = Object.assign(deps.stats ?? {}, {
     keywords: keywords.length,
     searchPages: 0,

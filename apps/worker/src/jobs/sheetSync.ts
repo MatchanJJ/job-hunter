@@ -29,7 +29,7 @@ export type SheetSyncDeps = {
     refresh: typeof refreshAccessToken;
     client: (token: string) => SheetsClient;
   };
-  notifier: Pick<Notifier, 'notify'>;
+  notifier: Pick<Notifier, 'notify' | 'notifyAdmins'>;
   log: Logger;
   appUrl: string;
 };
@@ -44,13 +44,28 @@ export async function runSheetSync(
   const settings = `${escapeHtml(deps.appUrl)}/settings`;
   const list = await listSheetSyncUsers(db);
   let synced = 0;
+  let decryptFailed = 0;
 
   for (const u of list) {
     try {
       const rows = await listUnsyncedRows(db, u.userId);
       if (!rows.length) continue;
+      let refreshToken: string;
+      try {
+        refreshToken = decryptSecret(
+          u.refreshTokenEnc,
+          u.keyVersion,
+          deps.keyring,
+        );
+      } catch (e) {
+        if (!(e instanceof SecretDecryptError)) throw e;
+        // Config problem (keyring typo/rotation), not a revoked token: skip, leave status alone.
+        decryptFailed++;
+        log.error({ userId: u.userId }, 'google token decrypt failed');
+        continue;
+      }
       const token = await google.refresh(
-        decryptSecret(u.refreshTokenEnc, u.keyVersion, deps.keyring),
+        refreshToken,
         google.clientId,
         google.clientSecret,
       );
@@ -107,7 +122,7 @@ export async function runSheetSync(
       }
     } catch (e) {
       try {
-        if (e instanceof GoogleAuthError || e instanceof SecretDecryptError) {
+        if (e instanceof GoogleAuthError) {
           await setGoogleStatus(db, u.userId, 'expired');
           await deps.notifier.notify(
             u.userId,
@@ -140,5 +155,9 @@ export async function runSheetSync(
       }
     }
   }
+  if (decryptFailed > 0)
+    await deps.notifier.notifyAdmins(
+      `🚨 sheet_sync: ${decryptFailed} Google tokens could not be decrypted — check ENCRYPTION_KEYS on the worker`,
+    );
   return { users: list.length, rows: synced };
 }

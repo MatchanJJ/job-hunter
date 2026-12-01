@@ -116,17 +116,19 @@ function fakeSheets() {
 
 function deps(db: Db, sheets = fakeSheets(), refresh?: unknown) {
   const notify = vi.fn(async () => true);
+  const notifyAdmins = vi.fn(async () => {});
   const tokens: string[] = [];
   return {
     sheets,
     notify,
+    notifyAdmins,
     tokens,
     d: {
       db,
       keyring,
       appUrl: APP,
       log,
-      notifier: { notify },
+      notifier: { notify, notifyAdmins },
       google: {
         clientId: 'cid',
         clientSecret: 'csec',
@@ -228,13 +230,23 @@ describe('runSheetSync', () => {
     expect((await rowsOf(db, b))[0]!.syncedAt).not.toBeNull();
   });
 
-  it('a refresh token that fails to decrypt → google expired + notice', async () => {
+  it('a refresh token that fails to decrypt is a config problem: skip, one admin alert', async () => {
     const db = await freshDb();
     const a = await seedUser(db, 1, { rows: ['scored'], badToken: true });
+    const b = await seedUser(db, 2, { rows: ['scored'], badToken: true });
+    const c = await seedUser(db, 3, { rows: ['scored'] });
     const t = deps(db);
-    await runSheetSync(t.d);
-    expect((await gc(db, a)).status).toBe('expired');
-    expect(t.notify).toHaveBeenCalledWith(a, 'google', expect.any(String));
+    expect(await runSheetSync(t.d)).toEqual({ users: 3, rows: 1 });
+    for (const u of [a, b]) {
+      expect(await gc(db, u)).toMatchObject({ status: 'ok' });
+      expect((await rowsOf(db, u))[0]!.syncedAt).toBeNull();
+    }
+    expect(t.notify).not.toHaveBeenCalled();
+    expect(t.notifyAdmins).toHaveBeenCalledTimes(1);
+    expect(t.notifyAdmins).toHaveBeenCalledWith(
+      '🚨 sheet_sync: 2 Google tokens could not be decrypted — check ENCRYPTION_KEYS on the worker',
+    );
+    expect((await rowsOf(db, c))[0]!.syncedAt).not.toBeNull();
   });
 
   it('missing sheet → sheet_id null + notice', async () => {
@@ -315,7 +327,7 @@ describe('runSheetSync', () => {
     expect((await rowsOf(db, u)).map((r) => r.sheetRow)).toEqual([2, 3]);
   });
 
-  it('a row changed during the sync stays unsynced for the next tick', async () => {
+  it('a row changed during the sync keeps its sheet_row, stays unsynced, and is updated next tick', async () => {
     const db = await freshDb();
     const u = await seedUser(db, 1, { rows: ['scored', 'scored'] });
     const t = deps(db);
@@ -328,12 +340,15 @@ describe('runSheetSync', () => {
     };
     expect(await runSheetSync(t.d)).toEqual({ users: 1, rows: 1 });
     const rs = await rowsOf(db, u);
-    expect(rs[0]!.syncedAt).toBeNull();
+    expect(rs[0]).toMatchObject({ sheetRow: 2, syncedAt: null });
     expect(rs[1]!.syncedAt).not.toBeNull();
 
-    await runSheetSync(t.d);
+    t.sheets.calls.length = 0;
+    expect(await runSheetSync(t.d)).toEqual({ users: 1, rows: 1 });
+    expect(t.sheets.calls.map((c) => c.op)).toEqual(['update']);
     const book = t.sheets.books.get('sheet-1')!;
-    expect([...book.values()].some((r) => r[4] === 'applied')).toBe(true);
+    expect(book.size).toBe(2);
+    expect(book.get(2)![4]).toBe('applied');
     expect((await rowsOf(db, u))[0]!.syncedAt).not.toBeNull();
   });
 
@@ -361,8 +376,10 @@ describe('runSheetSync', () => {
 
   it('escapes APP_URL in notices', async () => {
     const db = await freshDb();
-    const a = await seedUser(db, 1, { rows: ['scored'], badToken: true });
-    const t = deps(db);
+    const a = await seedUser(db, 1, { rows: ['scored'] });
+    const t = deps(db, fakeSheets(), async () => {
+      throw new GoogleAuthError('invalid_grant');
+    });
     await runSheetSync({ ...t.d, appUrl: 'https://a.test/?x=<b>' });
     expect(t.notify).toHaveBeenCalledWith(
       a,

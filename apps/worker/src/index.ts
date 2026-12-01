@@ -33,12 +33,22 @@ const weeklyTask = cron.schedule(
   },
   manila,
 );
+const sheetSyncTask = cron.schedule(
+  '*/5 * * * *',
+  () => {
+    void jobs
+      .sheetSync()
+      .catch((err: unknown) => log.error({ err }, 'sheetSync failed'));
+  },
+  manila,
+);
 
 const shutdown = (): void => {
   void (async () => {
     await task.stop();
     await digestTask.stop();
     await weeklyTask.stop();
+    await sheetSyncTask.stop();
     await bot.stop();
     await db.$client.end();
     process.exit(0);

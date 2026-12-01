@@ -47,6 +47,7 @@ export { SHEET_HEADERS } from './sheets/columns';
 export {
   GoogleAuthError,
   createSheetsClient,
+  googleErrorStatus,
   refreshAccessToken,
   type SheetsClient,
 } from './sheets/client';

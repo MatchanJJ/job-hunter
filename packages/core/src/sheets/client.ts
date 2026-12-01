@@ -6,7 +6,14 @@ export type SheetsClient = {
   exists(id: string): Promise<boolean>;
   append(id: string, rows: string[][]): Promise<{ firstRow: number }>;
   update(id: string, rows: { row: number; values: string[] }[]): Promise<void>;
+  clear(id: string, range: string): Promise<void>;
 };
+
+/** HTTP status of a Google API error; gaxios exposes it as `status` and `code`. */
+export const googleErrorStatus = (e: unknown): number =>
+  Number(
+    (e as { status?: unknown })?.status ?? (e as { code?: unknown })?.code,
+  );
 
 export class GoogleAuthError extends Error {
   constructor(message: 'invalid_grant') {
@@ -184,10 +191,9 @@ export function createSheetsClient(
         });
         return true;
       } catch (e) {
-        const code = (e as { code?: number | string }).code;
+        const code = googleErrorStatus(e);
         // 403 is Google's answer for a file we can no longer access
-        if (code === 404 || code === 403 || code === '404' || code === '403')
-          return false;
+        if (code === 404 || code === 403) return false;
         throw e;
       }
     },
@@ -217,6 +223,10 @@ export function createSheetsClient(
           })),
         },
       });
+    },
+
+    async clear(id, range) {
+      await api.spreadsheets.values.clear({ spreadsheetId: id, range });
     },
   };
 }

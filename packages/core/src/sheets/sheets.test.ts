@@ -31,13 +31,14 @@ describe('SHEET_HEADERS', () => {
 
 describe('refreshAccessToken', () => {
   it('posts a refresh_token grant and returns the access token', async () => {
-    let seen: { url: string; body: string } | undefined;
+    let seen: { url: string; body: string; signal: unknown } | undefined;
     const f = (async (url: string, init: RequestInit) => {
-      seen = { url, body: String(init.body) };
+      seen = { url, body: String(init.body), signal: init.signal };
       return new Response(JSON.stringify({ access_token: 'at-1' }));
     }) as unknown as typeof fetch;
     expect(await refreshAccessToken('rt-1', 'cid', 'csec', f)).toBe('at-1');
     expect(seen!.url).toBe('https://oauth2.googleapis.com/token');
+    expect(seen!.signal).toBeInstanceOf(AbortSignal);
     const p = new URLSearchParams(seen!.body);
     expect(p.get('grant_type')).toBe('refresh_token');
     expect(p.get('refresh_token')).toBe('rt-1');
@@ -155,5 +156,23 @@ describe('createSheetsClient values', () => {
       spreadsheetId: 'sid',
       range: 'jobs!A2:M',
     });
+  });
+
+  it('readIds reads column A from row 2, blanks as empty strings', async () => {
+    const get = vi.fn(async () => ({
+      data: { values: [['ojph_1'], [], ['ojph_3']] },
+    }));
+    const c = createSheetsClient('at', {
+      spreadsheets: { values: { get } },
+    } as never);
+    expect(await c.readIds('sid')).toEqual(['ojph_1', '', 'ojph_3']);
+    expect(get).toHaveBeenCalledWith({
+      spreadsheetId: 'sid',
+      range: 'jobs!A2:A',
+    });
+    const empty = createSheetsClient('at', {
+      spreadsheets: { values: { get: async () => ({ data: {} }) } },
+    } as never);
+    expect(await empty.readIds('sid')).toEqual([]);
   });
 });

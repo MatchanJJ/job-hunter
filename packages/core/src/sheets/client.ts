@@ -7,7 +7,11 @@ export type SheetsClient = {
   append(id: string, rows: string[][]): Promise<{ firstRow: number }>;
   update(id: string, rows: { row: number; values: string[] }[]): Promise<void>;
   clear(id: string, range: string): Promise<void>;
+  /** Job IDs in column A from row 2 on; index i is sheet line i + 2. */
+  readIds(id: string): Promise<string[]>;
 };
+
+const TIMEOUT_MS = 30_000;
 
 /** HTTP status of a Google API error; gaxios exposes it as `status` and `code`. */
 export const googleErrorStatus = (e: unknown): number =>
@@ -31,6 +35,7 @@ export async function refreshAccessToken(
 ): Promise<string> {
   const res = await fetchImpl('https://oauth2.googleapis.com/token', {
     method: 'POST',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
@@ -135,7 +140,7 @@ export function createSheetsClient(
   api: sheets_v4.Sheets = (() => {
     const oauth = new auth.OAuth2();
     oauth.setCredentials({ access_token: accessToken });
-    return sheetsApi({ version: 'v4', auth: oauth });
+    return sheetsApi({ version: 'v4', auth: oauth, timeout: TIMEOUT_MS });
   })(),
 ): SheetsClient {
   const write = { valueInputOption: 'USER_ENTERED' };
@@ -227,6 +232,14 @@ export function createSheetsClient(
 
     async clear(id, range) {
       await api.spreadsheets.values.clear({ spreadsheetId: id, range });
+    },
+
+    async readIds(id) {
+      const { data } = await api.spreadsheets.values.get({
+        spreadsheetId: id,
+        range: `${TAB}!A2:A`,
+      });
+      return (data.values ?? []).map((r) => String(r[0] ?? ''));
     },
   };
 }

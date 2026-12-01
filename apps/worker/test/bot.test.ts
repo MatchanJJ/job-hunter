@@ -17,7 +17,6 @@ import { createBot, THROTTLE_OPTIONS } from '../src/bot/createBot';
 
 const log = createLogger({ level: 'silent' });
 const NOW = new Date('2026-06-10T00:00:00Z');
-const INVITE = 'Hi! Job Hunter is invite-only.';
 const EXPIRED =
   'That link expired — open Job Hunter and tap Connect Telegram again.';
 const NOT_YOURS = "This job isn't on your list.";

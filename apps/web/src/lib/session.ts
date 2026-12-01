@@ -1,8 +1,9 @@
-import { getActiveRole, type Role } from '@jh/db';
+import type { Role } from '@jh/db';
 import { jwtVerify, SignJWT } from 'jose';
 import { cookies } from 'next/headers';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import type { NextResponse } from 'next/server';
+import { assertAdmin } from './admin';
 import { getDb } from './db';
 import { env } from './env';
 
@@ -72,8 +73,5 @@ export async function requireUser(): Promise<Session> {
 /** Role comes from the DB, not the cookie, so a demotion applies at once. */
 export async function requireAdmin(): Promise<Session> {
   const s = await readSession();
-  if (!s) notFound();
-  const role = await getActiveRole(getDb(), s.uid);
-  if (role !== 'admin') notFound();
-  return { uid: s.uid, role };
+  return assertAdmin(getDb(), s?.uid);
 }

@@ -7,6 +7,10 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   SESSION_SECRET: z.string().min(32),
+  TELEGRAM_BOT_USERNAME: z
+    .string()
+    .min(1)
+    .transform((s) => s.replace(/^@/, '')),
   APP_URL: z.url().transform((s) => s.replace(/\/+$/, '')),
 });
 

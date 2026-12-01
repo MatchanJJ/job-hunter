@@ -1,3 +1,4 @@
+import { GrammyError } from 'grammy';
 import cron from 'node-cron';
 import { createContext } from './context';
 
@@ -55,7 +56,13 @@ for (const ev of ['unhandledRejection', 'uncaughtException'] as const)
 void bot
   .start({ allowed_updates: ['message', 'callback_query'] })
   .catch((err: unknown) => {
-    log.fatal({ type: (err as Error).name }, 'bot polling stopped');
+    log.fatal(
+      {
+        type: (err as Error).name,
+        code: err instanceof GrammyError ? err.error_code : undefined,
+      },
+      'bot polling stopped',
+    );
     process.exit(1);
   });
 

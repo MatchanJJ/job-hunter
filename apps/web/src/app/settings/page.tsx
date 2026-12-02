@@ -73,7 +73,7 @@ export default async function Settings() {
                 aria-checked={!v.alertsPaused}
                 aria-label="Instant alerts"
                 className={`relative h-7 w-12 rounded-full transition-colors ${
-                  v.alertsPaused ? 'bg-line' : 'bg-primary'
+                  v.alertsPaused ? 'bg-line' : 'bg-ink'
                 }`}
               >
                 <span

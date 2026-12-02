@@ -57,7 +57,8 @@ html {
   opacity: 1;
 }
 
-/* One vocabulary for every control (DESIGN-BRIEF §4: 48 px primary, 10 px radius). */
+/* One vocabulary for every control (DESIGN-BRIEF §4: 48 px primary, 10 px radius).
+   Actions are ink on surface (black and white); blue is kept for accents: links, focus, selection. */
 @utility btn-primary {
   display: inline-flex;
   align-items: center;
@@ -67,13 +68,13 @@ html {
   padding-inline: 1rem;
   border-radius: 10px;
   font-weight: 500;
-  background: var(--primary);
+  background: var(--ink);
   color: var(--surface);
   transition:
     background-color 150ms ease-out,
     transform 100ms ease-out;
   &:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--primary) 86%, var(--ink));
+    background: color-mix(in oklab, var(--ink) 82%, var(--surface));
   }
   &:active:not(:disabled) {
     transform: scale(0.99);

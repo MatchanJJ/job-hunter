@@ -59,14 +59,14 @@ function Chips({
         {value.map((k) => (
           <li
             key={k}
-            className="bg-primary/10 flex items-center gap-1 rounded-full py-1 pr-1 pl-3 text-sm font-medium"
+            className="bg-subtle ring-line flex items-center gap-1 rounded-full ring-1 py-1 pr-1 pl-3 text-sm font-medium"
           >
             {k}
             <button
               type="button"
               aria-label={`Remove ${k}`}
               onClick={() => onChange(value.filter((x) => x !== k))}
-              className="text-muted hover:bg-primary/15 hover:text-ink grid size-6 place-items-center rounded-full transition-colors"
+              className="text-muted hover:bg-line hover:text-ink grid size-6 place-items-center rounded-full transition-colors"
             >
               <Cross />
             </button>

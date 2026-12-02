@@ -26,7 +26,7 @@ export function SettingsNav() {
                 aria-current={current ? 'page' : undefined}
                 className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                   current
-                    ? 'bg-primary/10 text-primary font-medium'
+                    ? 'bg-subtle text-ink font-medium'
                     : 'text-muted hover:bg-subtle hover:text-ink'
                 }`}
               >

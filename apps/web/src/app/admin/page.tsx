@@ -109,7 +109,11 @@ function Section({
 
 const th =
   'text-muted px-4 py-2 text-left text-xs font-medium whitespace-nowrap';
-const td = 'px-4 py-3 align-top';
+const td =
+  'px-4 py-3 align-top max-md:block max-md:py-0.5 max-md:before:text-muted max-md:before:mr-1.5 max-md:before:text-xs max-md:before:content-[attr(data-label)] max-md:empty:hidden';
+// Phones: each row stacks into a small block with inline labels instead of scrolling sideways.
+const table =
+  'w-full text-sm md:min-w-[640px] max-md:[&_thead]:hidden max-md:[&_tr]:block max-md:[&_tr]:py-2.5';
 
 export default async function Admin({
   searchParams,
@@ -215,7 +219,7 @@ export default async function Admin({
               : 'No users yet. Create an invite below.'}
           </p>
         ) : (
-          <table className="w-full min-w-[640px] text-sm">
+          <table className={table}>
             <thead className="border-line border-b">
               <tr>
                 <th className={th}>Name</th>
@@ -236,7 +240,7 @@ export default async function Admin({
                     </span>
                     <span className="text-muted block">{u.email}</span>
                   </td>
-                  <td className={td}>
+                  <td data-label="Setup" className={td}>
                     <span className="flex flex-wrap gap-1.5">
                       <Badge tone={u.keyOk ? 'ok' : 'bad'}>AI key</Badge>
                       <Badge
@@ -274,12 +278,18 @@ export default async function Admin({
                       </span>
                     )}
                   </td>
-                  <td className={`${td} text-muted whitespace-nowrap`}>
+                  <td
+                    data-label="Last scored"
+                    className={`${td} text-muted whitespace-nowrap`}
+                  >
                     <span title={when(u.lastScoredAt)}>
                       {ago(u.lastScoredAt, now)}
                     </span>
                   </td>
-                  <td className={`${td} text-muted whitespace-nowrap`}>
+                  <td
+                    data-label="Joined"
+                    className={`${td} text-muted whitespace-nowrap`}
+                  >
                     {when(u.createdAt)}
                   </td>
                 </tr>
@@ -296,7 +306,7 @@ export default async function Admin({
         {o.invites.length === 0 ? (
           <p className="text-muted px-4 py-6 text-sm">No invites yet.</p>
         ) : (
-          <table className="w-full min-w-[640px] text-sm">
+          <table className={table}>
             <thead className="border-line border-b">
               <tr>
                 <th className={th}>Code</th>
@@ -314,7 +324,7 @@ export default async function Admin({
                     <td className={`${td} font-mono font-semibold`}>
                       {i.code}
                     </td>
-                    <td className={td}>
+                    <td data-label="Status" className={td}>
                       <Badge
                         tone={
                           state === 'open'
@@ -331,7 +341,7 @@ export default async function Admin({
                             : 'Expired'}
                       </Badge>
                     </td>
-                    <td className={td}>
+                    <td data-label="Used by" className={td}>
                       {i.usedByName ?? <span className="text-muted">—</span>}
                       {i.usedAt && (
                         <span className="text-muted block text-xs">
@@ -339,10 +349,16 @@ export default async function Admin({
                         </span>
                       )}
                     </td>
-                    <td className={`${td} text-muted whitespace-nowrap`}>
+                    <td
+                      data-label="Created"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
                       {when(i.createdAt)}
                     </td>
-                    <td className={`${td} text-muted whitespace-nowrap`}>
+                    <td
+                      data-label="Expires"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
                       {i.expiresAt ? when(i.expiresAt) : 'Never'}
                     </td>
                   </tr>
@@ -357,7 +373,7 @@ export default async function Admin({
         {o.runs.length === 0 ? (
           <p className="text-muted px-4 py-6 text-sm">No runs yet.</p>
         ) : (
-          <table className="w-full min-w-[640px] text-sm">
+          <table className={table}>
             <thead className="border-line border-b">
               <tr>
                 <th className={th}>Job</th>
@@ -376,20 +392,28 @@ export default async function Admin({
                     <td className={`${td} font-medium whitespace-nowrap`}>
                       {r.stage.replace('_', ' ')}
                     </td>
-                    <td className={td}>
+                    <td data-label="Status" className={td}>
                       <Badge tone={failed ? 'bad' : r.lastOk ? 'ok' : 'none'}>
                         {failed ? 'Failed' : r.lastOk ? 'OK' : 'Never ran'}
                       </Badge>
                     </td>
-                    <td className={`${td} text-muted whitespace-nowrap`}>
+                    <td
+                      data-label="Last success"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
                       <span title={when(r.lastOk)}>{ago(r.lastOk, now)}</span>
                     </td>
-                    <td className={`${td} text-muted whitespace-nowrap`}>
+                    <td
+                      data-label="Last failure"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
                       <span title={when(r.lastFail)}>
                         {r.lastFail ? ago(r.lastFail, now) : '—'}
                       </span>
                     </td>
-                    <td className={`${td} text-muted`}>{summary(r.stats)}</td>
+                    <td data-label="Numbers" className={`${td} text-muted`}>
+                      {summary(r.stats)}
+                    </td>
                   </tr>
                 );
               })}

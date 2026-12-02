@@ -80,9 +80,18 @@ export function LinkRow({
       >
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{title}</span>
-          <span className="text-muted block truncate text-sm">{summary}</span>
+          <span className="text-muted block text-sm">{summary}</span>
+          {status && (
+            <span className="mt-1.5 block sm:hidden">
+              <StatusPill status={status} />
+            </span>
+          )}
         </span>
-        {status && <StatusPill status={status} />}
+        {status && (
+          <span className="hidden sm:block">
+            <StatusPill status={status} />
+          </span>
+        )}
         <Chevron />
       </Link>
     </li>

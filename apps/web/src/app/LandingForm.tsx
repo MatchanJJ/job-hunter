@@ -13,10 +13,10 @@ export function LandingForm({ invite }: { invite: string }) {
   const ready = isInviteCode(code);
 
   return (
-    <div className="mt-8 flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <form
         action="/api/auth/google/start"
-        className="bg-subtle flex flex-col gap-3 rounded-xl p-4"
+        className="bg-subtle flex flex-col gap-3 rounded-xl p-4 lg:bg-transparent lg:p-0"
       >
         <h2 className="font-semibold">New here? Join with your invite</h2>
         <label htmlFor="invite" className="text-sm font-medium">
@@ -46,7 +46,7 @@ export function LandingForm({ invite }: { invite: string }) {
         </button>
       </form>
 
-      <div className="flex flex-col gap-3 px-4">
+      <div className="border-line flex flex-col gap-3 px-4 lg:border-t lg:px-0 lg:pt-6">
         <h2 className="font-semibold">Already joined?</h2>
         <a
           href="/api/auth/google/start"
@@ -56,7 +56,7 @@ export function LandingForm({ invite }: { invite: string }) {
         </a>
       </div>
 
-      <p className="text-muted px-4 text-sm">
+      <p className="text-muted px-4 text-sm lg:px-0">
         Job Hunter can only see the one spreadsheet it creates for you — not the
         rest of your Drive.
       </p>

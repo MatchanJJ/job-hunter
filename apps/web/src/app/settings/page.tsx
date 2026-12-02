@@ -56,59 +56,61 @@ export default async function Settings() {
         />
       </Group>
 
-      <Group title="Alerts">
-        <Row
-          title="Instant alerts"
-          summary={
-            v.alertsPaused
-              ? 'Paused. Your sheet still updates.'
-              : 'Strong matches after the 8 AM run · digest at 8 PM'
-          }
-        >
-          <form action={setPaused.bind(null, !v.alertsPaused)}>
-            <button
-              type="submit"
-              role="switch"
-              aria-checked={!v.alertsPaused}
-              aria-label="Instant alerts"
-              className={`relative h-7 w-12 rounded-full transition-colors ${
-                v.alertsPaused ? 'bg-line' : 'bg-primary'
-              }`}
-            >
-              <span
-                className={`bg-surface absolute top-1 size-5 rounded-full shadow transition-[left] ${
-                  v.alertsPaused ? 'left-1' : 'left-6'
+      <div className="lg:grid lg:grid-cols-2 lg:gap-6">
+        <Group title="Alerts">
+          <Row
+            title="Instant alerts"
+            summary={
+              v.alertsPaused
+                ? 'Paused. Your sheet still updates.'
+                : 'Strong matches after the 8 AM run · digest at 8 PM'
+            }
+          >
+            <form action={setPaused.bind(null, !v.alertsPaused)}>
+              <button
+                type="submit"
+                role="switch"
+                aria-checked={!v.alertsPaused}
+                aria-label="Instant alerts"
+                className={`relative h-7 w-12 rounded-full transition-colors ${
+                  v.alertsPaused ? 'bg-line' : 'bg-primary'
                 }`}
-              />
-            </button>
-          </form>
-        </Row>
-      </Group>
+              >
+                <span
+                  className={`bg-surface absolute top-1 size-5 rounded-full shadow transition-[left] ${
+                    v.alertsPaused ? 'left-1' : 'left-6'
+                  }`}
+                />
+              </button>
+            </form>
+          </Row>
+        </Group>
 
-      <Group title="More">
-        <LinkRow
-          href="/settings/account"
-          title="Account"
-          summary="Sign out or delete your account"
-        />
-        {me?.role === 'admin' && (
+        <Group title="More">
           <LinkRow
-            href="/admin"
-            title="Admin"
-            summary="Invites, users and runs"
+            href="/settings/account"
+            title="Account"
+            summary="Sign out or delete your account"
           />
-        )}
-        <LinkRow
-          href="/help"
-          title="Setup guide"
-          summary="How alerts, buttons and commands work"
-        />
-        <LinkRow
-          href="/privacy"
-          title="Privacy"
-          summary="What we store and who can see it"
-        />
-      </Group>
+          {me?.role === 'admin' && (
+            <LinkRow
+              href="/admin"
+              title="Admin"
+              summary="Invites, users and runs"
+            />
+          )}
+          <LinkRow
+            href="/help"
+            title="Setup guide"
+            summary="How alerts, buttons and commands work"
+          />
+          <LinkRow
+            href="/privacy"
+            title="Privacy"
+            summary="What we store and who can see it"
+          />
+        </Group>
+      </div>
     </>
   );
 }

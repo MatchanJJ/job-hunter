@@ -1,5 +1,6 @@
 import { getOnboardingStep } from '@jh/db';
 import Link from 'next/link';
+import { AlertPreview } from '@/components/AlertPreview';
 import { Check } from '@/components/icons';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/lib/db';
@@ -40,44 +41,59 @@ export default async function Home({
       ? ERRORS[error]
       : '';
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-4 py-8 sm:py-16">
-      <p className="flex items-center gap-2 font-semibold">
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 py-8 sm:px-8 lg:py-12">
+      <header className="flex items-center gap-2 font-semibold">
         <img src="/icon.svg" alt="" width={28} height={28} />
         Job Hunter
-      </p>
-      <h1 className="mt-10 text-3xl leading-tight font-semibold text-balance">
-        Get job matches from OnlineJobs.ph, sent to your Telegram.
-      </h1>
-      <ul className="mt-6 flex flex-col gap-3">
-        {[
-          'We check OnlineJobs.ph every morning',
-          'AI scores each job against your profile',
-          'Strong matches go straight to Telegram',
-        ].map((t) => (
-          <li key={t} className="flex items-start gap-3">
-            <span className="bg-primary/12 text-primary mt-0.5 grid size-6 place-items-center rounded-full text-sm">
-              <Check />
-            </span>
-            {t}
-          </li>
-        ))}
-      </ul>
-      <div aria-live="polite">
-        {note && (
-          <p
-            role={deletedNote ? 'status' : 'alert'}
-            className={`mt-8 rounded-[10px] px-4 py-3 text-sm font-medium ${
-              deletedNote
-                ? 'bg-success/12 text-ink'
-                : 'bg-danger/10 text-danger'
-            }`}
-          >
-            {note}
-          </p>
-        )}
-      </div>
-      <LandingForm invite={inviteDefault(invite)} />
-      <footer className="text-muted mt-auto flex gap-4 pt-12 text-sm">
+      </header>
+
+      <main className="mt-10 grid flex-1 gap-10 lg:mt-0 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-16">
+        <section>
+          <h1 className="max-w-[18ch] text-3xl leading-tight font-semibold text-balance sm:text-4xl lg:text-5xl lg:leading-[1.08]">
+            Get job matches from OnlineJobs.ph, sent to your Telegram.
+          </h1>
+          <ul className="mt-6 flex flex-col gap-3 lg:mt-8 lg:text-lg">
+            {[
+              'We check OnlineJobs.ph every morning',
+              'AI scores each job against your profile',
+              'Strong matches go straight to Telegram',
+            ].map((t) => (
+              <li key={t} className="flex items-start gap-3">
+                <span className="bg-primary/12 text-primary mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-sm lg:mt-1">
+                  <Check />
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-10 hidden lg:block">
+            <AlertPreview />
+          </div>
+        </section>
+
+        <section
+          aria-label="Join or sign in"
+          className="lg:bg-surface lg:rounded-2xl lg:p-8 lg:shadow-[0_1px_2px_rgb(15_23_42/0.06),0_16px_40px_rgb(15_23_42/0.08)] lg:dark:shadow-none lg:dark:ring-1 lg:dark:ring-[var(--line)]"
+        >
+          <div aria-live="polite">
+            {note && (
+              <p
+                role={deletedNote ? 'status' : 'alert'}
+                className={`mb-6 rounded-[10px] px-4 py-3 text-sm font-medium ${
+                  deletedNote
+                    ? 'bg-success/12 text-ink'
+                    : 'bg-danger/10 text-danger'
+                }`}
+              >
+                {note}
+              </p>
+            )}
+          </div>
+          <LandingForm invite={inviteDefault(invite)} />
+        </section>
+      </main>
+
+      <footer className="text-muted flex gap-4 pt-12 text-sm">
         <Link href="/help" className="link">
           Setup guide
         </Link>
@@ -85,6 +101,6 @@ export default async function Home({
           Privacy
         </Link>
       </footer>
-    </main>
+    </div>
   );
 }

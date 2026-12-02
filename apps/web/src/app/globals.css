@@ -13,8 +13,22 @@
   --warning: #d97706;
 }
 
+/* Dark palette: chosen with the theme toggle (data-theme on <html>, set before paint by the
+   script in layout.tsx), or the device setting when nothing is chosen or JS is off. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --surface: #0f172a;
+  --subtle: #1e293b;
+  --line: #334155;
+  --primary: #60a5fa;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --ink: #f1f5f9;
     --muted: #94a3b8;
@@ -25,6 +39,18 @@
     --danger: #f87171;
     --success: #4ade80;
     --warning: #fbbf24;
+  }
+}
+
+/* Tailwind `dark:` follows the same choice as the palette. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
   }
 }
 

@@ -144,7 +144,8 @@ export default async function Admin({
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+      {/* pr-12 leaves room for the fixed theme toggle in the corner. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-3 pr-12 xl:pr-0">
         <h1 className="text-2xl font-semibold">Admin</h1>
         <Link href="/settings" className="link text-sm">
           Back to settings

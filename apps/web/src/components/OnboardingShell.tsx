@@ -39,13 +39,13 @@ export function OnboardingShell({
               <li
                 key={name}
                 aria-current={state === 'current' ? 'step' : undefined}
-                className={`flex gap-3 rounded-lg p-2 ${state === 'current' ? 'bg-primary/8' : ''}`}
+                className={`flex gap-3 rounded-lg p-2 ${state === 'current' ? 'bg-subtle' : ''}`}
               >
                 <span
                   className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${
                     state === 'next'
                       ? 'border-line text-muted border'
-                      : 'bg-primary text-surface'
+                      : 'bg-ink text-surface'
                   }`}
                 >
                   {state === 'done' ? <Check /> : n}

@@ -59,7 +59,7 @@ export default async function Home({
               'Strong matches go straight to Telegram',
             ].map((t) => (
               <li key={t} className="flex items-start gap-3">
-                <span className="bg-primary/12 text-primary mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-sm lg:mt-1">
+                <span className="bg-ink text-surface mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-sm lg:mt-1">
                   <Check />
                 </span>
                 {t}

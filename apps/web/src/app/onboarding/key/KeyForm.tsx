@@ -126,7 +126,7 @@ export function KeyForm() {
               key={p}
               className={`flex h-10 cursor-pointer items-center justify-center rounded-lg font-medium transition-colors has-[:focus-visible]:outline-2 ${
                 provider === p
-                  ? 'bg-primary text-surface'
+                  ? 'bg-ink text-surface'
                   : 'text-muted hover:bg-subtle hover:text-ink'
               }`}
             >

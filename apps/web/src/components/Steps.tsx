@@ -7,7 +7,7 @@ export function Steps({ step }: { step: 1 | 2 | 3 | 4 }) {
         {[1, 2, 3, 4].map((n) => (
           <span
             key={n}
-            className={`h-1 rounded-full ${n <= step ? 'bg-primary' : 'bg-line'}`}
+            className={`h-1 rounded-full ${n <= step ? 'bg-ink' : 'bg-line'}`}
           />
         ))}
       </div>

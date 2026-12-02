@@ -201,7 +201,7 @@ export default async function Admin({
                   aria-current={current ? 'page' : undefined}
                   className={`rounded-lg px-3 py-1.5 transition-colors ${
                     current
-                      ? 'bg-primary/10 text-primary font-medium'
+                      ? 'bg-subtle text-ink font-medium'
                       : 'text-muted hover:bg-subtle hover:text-ink'
                   }`}
                 >

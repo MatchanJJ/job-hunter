@@ -248,3 +248,37 @@ describe('runDaily alert stage', () => {
     expect(r.alert).toBe('failed');
   });
 });
+
+describe('first-run cap', () => {
+  it("a user's first run sends only the top 5; the rest never alert but stay scored", async () => {
+    const db = await freshDb();
+    const u = await seedUser(db, 1);
+    for (let i = 0; i < 7; i++)
+      await seedScored(db, u, `ojph_${100000 + i}`, 80 + i);
+    const { calls, send } = recorder();
+    expect(await runAlert({ db, send, log })).toMatchObject({ sent: 5 });
+    expect(calls.map((c) => c.cb[0])).toEqual(
+      [6, 5, 4, 3, 2].map((i) => `ap:${100000 + i}`),
+    );
+    for (const j of ['ojph_100000', 'ojph_100001']) {
+      const r = await statusOf(db, u, j);
+      expect(r.status).toBe('scored');
+      expect(r.alertedAt).not.toBeNull();
+    }
+    const again = recorder();
+    expect(await runAlert({ db, send: again.send, log })).toMatchObject({
+      sent: 0,
+    });
+  });
+
+  it('a user who was alerted before gets every match', async () => {
+    const db = await freshDb();
+    const u = await seedUser(db, 1);
+    await seedScored(db, u, 'ojph_99999', 90);
+    await markAlerted(db, u, 'ojph_99999', new Date());
+    for (let i = 0; i < 7; i++)
+      await seedScored(db, u, `ojph_${100000 + i}`, 80 + i);
+    const { send } = recorder();
+    expect(await runAlert({ db, send, log })).toMatchObject({ sent: 7 });
+  });
+});

@@ -10,6 +10,8 @@ on:
       - 'pnpm-lock.yaml'
       - 'apps/worker/Dockerfile'
       - 'deploy/**'
+  # Manual redeploy from the Actions tab (e.g. when a push event was dropped during a GitHub outage).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,6 +23,8 @@ concurrency:
 
 jobs:
   migrate:
+    # A manual run may only deploy main, never an unreviewed branch.
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
     uses: ./.github/workflows/migrate.yml

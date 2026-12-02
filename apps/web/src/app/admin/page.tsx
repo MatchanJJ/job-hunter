@@ -1,6 +1,6 @@
 import { adminOverview } from '@jh/db';
-import type { ReactNode } from 'react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Alert, Check } from '@/components/icons';
 import { getDb } from '@/lib/db';
 import { env } from '@/lib/env';
@@ -9,13 +9,26 @@ import { CreateInvite } from './CreateInvite';
 
 const fmt = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Manila',
-  dateStyle: 'medium',
-  timeStyle: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
   hour12: true,
 });
 const when = (d: Date | null) => (d ? fmt.format(d) : '—');
 
-/** Top-level numbers only, e.g. "scored 3 · failed 0"; camelCase keys read as words. */
+/** "5 min ago", "3 h ago", "2 d ago": scannable at a glance; the full time sits in the title. */
+function ago(d: Date | null, now: Date): string {
+  if (!d) return 'never';
+  const m = Math.round((now.getTime() - d.getTime()) / 60_000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
+
+/** Top-level numbers only; camelCase keys read as words. */
 function summary(stats: Record<string, unknown> | null): string {
   const parts = Object.entries(stats ?? {})
     .filter(([, v]) => typeof v === 'number')
@@ -25,48 +38,113 @@ function summary(stats: Record<string, unknown> | null): string {
   return parts.length ? parts.join(' · ') : '—';
 }
 
-const PILLS = {
+type Tone = 'ok' | 'bad' | 'none';
+const TONE: Record<Tone, string> = {
   ok: 'bg-success/15 text-success',
   bad: 'bg-warning/15 text-warning',
   none: 'bg-line text-muted',
 };
-const Pill = ({
-  kind,
+function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TONE[tone]}`}
+    >
+      {tone === 'ok' && <Check />}
+      {tone === 'bad' && <Alert />}
+      {children}
+    </span>
+  );
+}
+
+const surface =
+  'bg-surface rounded-xl shadow-[0_1px_2px_rgb(15_23_42/0.06),0_4px_14px_rgb(15_23_42/0.05)] dark:shadow-none dark:ring-1 dark:ring-[var(--line)]';
+
+function Tile({
+  label,
+  value,
+  note,
+  tone,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  tone?: Tone;
+}) {
+  return (
+    <div className={`${surface} p-4`}>
+      <p className="text-muted text-sm">{label}</p>
+      <p
+        className={`mt-1 text-2xl font-semibold tabular-nums ${tone === 'bad' ? 'text-warning' : ''}`}
+      >
+        {value}
+      </p>
+      <p className="text-muted mt-0.5 truncate text-xs">{note}</p>
+    </div>
+  );
+}
+
+function Section({
+  id,
+  title,
+  action,
   children,
 }: {
-  kind: keyof typeof PILLS;
+  id: string;
+  title: string;
+  action?: ReactNode;
   children: ReactNode;
-}) => (
-  <span
-    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${PILLS[kind]}`}
-  >
-    {kind === 'ok' && <Check />}
-    {kind === 'bad' && <Alert />}
-    {children}
-  </span>
-);
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  const id = `card-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+}) {
   return (
-    <section
-      aria-labelledby={id}
-      className="bg-surface mt-4 rounded-xl p-4 shadow-[0_1px_2px_rgb(15_23_42/0.06),0_4px_14px_rgb(15_23_42/0.06)] dark:shadow-none dark:ring-1 dark:ring-[var(--line)]"
-    >
-      <h2 id={id} className="text-lg font-semibold">
-        {title}
-      </h2>
-      {children}
+    <section aria-labelledby={id} className="mt-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 id={id} className="text-lg font-semibold">
+          {title}
+        </h2>
+        {action}
+      </div>
+      <div className={`${surface} mt-3 overflow-x-auto`}>{children}</div>
     </section>
   );
 }
 
-export default async function Admin() {
+const th =
+  'text-muted px-4 py-2 text-left text-xs font-medium whitespace-nowrap';
+const td =
+  'px-4 py-3 align-top max-md:block max-md:py-0.5 max-md:before:text-muted max-md:before:mr-1.5 max-md:before:text-xs max-md:before:content-[attr(data-label)] max-md:empty:hidden';
+// Phones: each row stacks into a small block with inline labels instead of scrolling sideways.
+const table =
+  'w-full text-sm md:min-w-[640px] max-md:[&_thead]:hidden max-md:[&_tr]:block max-md:[&_tr]:py-2.5';
+
+export default async function Admin({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string }>;
+}) {
   await requireAdmin();
   const o = await adminOverview(getDb());
+  const now = new Date();
+  const { show } = await searchParams;
+
+  const needs = (u: (typeof o.users)[number]) =>
+    !u.keyOk ||
+    (u.telegramStatus !== null && u.telegramStatus !== 'active') ||
+    (u.googleStatus !== null && u.googleStatus !== 'ok');
+  const attention = o.users.filter(needs);
+  const onboarded = o.users.filter((u) => u.onboardedAt).length;
+  const users = show === 'attention' ? attention : o.users;
+
+  const inviteState = (i: (typeof o.invites)[number]) =>
+    i.usedAt ? 'used' : i.expiresAt && i.expiresAt <= now ? 'expired' : 'open';
+  const open = o.invites.filter((i) => inviteState(i) === 'open').length;
+
+  const collect = o.runs.find((r) => r.stage === 'collect');
+  const collectFailed =
+    !!collect?.lastFail &&
+    (!collect.lastOk || collect.lastFail > collect.lastOk);
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <div className="flex items-baseline justify-between gap-4">
+    <main className="mx-auto max-w-5xl px-4 py-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold">Admin</h1>
         <Link href="/settings" className="link text-sm">
           Back to settings
@@ -76,91 +154,273 @@ export default async function Admin() {
         Setup status only. Profiles, matches and decisions stay private.
       </p>
 
-      <Card title="Invite codes">
-        <CreateInvite appUrl={env().APP_URL} />
-        <ul className="divide-line mt-3 divide-y text-sm">
-          {o.invites.map((i) => (
-            <li key={i.code} className="py-2">
-              <span className="font-mono font-semibold">{i.code}</span>{' '}
-              <span className="text-muted">
-                created {when(i.createdAt)} · used by {i.usedByName ?? '—'} ·
-                used {when(i.usedAt)} · expires{' '}
-                {i.expiresAt ? when(i.expiresAt) : 'never'}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile
+          label="Users"
+          value={String(o.users.length)}
+          note={`${onboarded} finished setup`}
+        />
+        <Tile
+          label="Need attention"
+          value={String(attention.length)}
+          note={
+            attention.length ? 'Key, Telegram or Google' : 'Everyone is working'
+          }
+          tone={attention.length ? 'bad' : undefined}
+        />
+        <Tile
+          label="Open invites"
+          value={String(open)}
+          note={`${o.invites.length - open} used or expired`}
+        />
+        <Tile
+          label="Daily collect"
+          value={collect ? (collectFailed ? 'Failed' : 'OK') : '—'}
+          note={
+            collect ? `last success ${ago(collect.lastOk, now)}` : 'No run yet'
+          }
+          tone={collectFailed ? 'bad' : undefined}
+        />
+      </div>
 
-      <Card title="Users">
-        <ul className="divide-line mt-3 divide-y text-sm">
-          {o.users.map((u) => (
-            <li key={u.id} className="flex flex-col gap-1 py-2">
-              <span>
-                <span className="font-medium">{u.name}</span>{' '}
-                <span className="text-muted">{u.email}</span>
-              </span>
-              <span className="flex flex-wrap items-center gap-2">
-                <Pill kind={u.keyOk ? 'ok' : 'bad'}>Key</Pill>
-                <Pill
-                  kind={
-                    u.telegramStatus === 'active'
-                      ? 'ok'
-                      : u.telegramStatus
-                        ? 'bad'
-                        : 'none'
-                  }
+      <Section
+        id="users-h"
+        title="Users"
+        action={
+          <nav aria-label="Filter users" className="flex gap-1 text-sm">
+            {[
+              ['all', 'All', o.users.length],
+              ['attention', 'Need attention', attention.length],
+            ].map(([key, label, n]) => {
+              const current =
+                (show === 'attention' ? 'attention' : 'all') === key;
+              return (
+                <Link
+                  key={key}
+                  href={key === 'all' ? '/admin' : '/admin?show=attention'}
+                  aria-current={current ? 'page' : undefined}
+                  className={`rounded-lg px-3 py-1.5 transition-colors ${
+                    current
+                      ? 'bg-primary/10 text-primary font-medium'
+                      : 'text-muted hover:bg-subtle hover:text-ink'
+                  }`}
                 >
-                  Telegram
-                  {u.telegramStatus && u.telegramStatus !== 'active'
-                    ? ` ${u.telegramStatus}`
-                    : !u.telegramStatus
-                      ? ' —'
-                      : ''}
-                </Pill>
-                <Pill
-                  kind={
-                    u.googleStatus === 'ok'
-                      ? 'ok'
-                      : u.googleStatus
-                        ? 'bad'
-                        : 'none'
-                  }
-                >
-                  Google
-                  {u.googleStatus && u.googleStatus !== 'ok'
-                    ? ` ${u.googleStatus}`
-                    : !u.googleStatus
-                      ? ' —'
-                      : ''}
-                </Pill>
-                <span className="text-muted">
-                  scored {when(u.lastScoredAt)} · joined {when(u.createdAt)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+                  {label} <span className="tabular-nums">{n}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        }
+      >
+        {users.length === 0 ? (
+          <p className="text-muted px-4 py-6 text-sm">
+            {show === 'attention'
+              ? 'Nobody needs attention right now.'
+              : 'No users yet. Create an invite below.'}
+          </p>
+        ) : (
+          <table className={table}>
+            <thead className="border-line border-b">
+              <tr>
+                <th className={th}>Name</th>
+                <th className={th}>Setup</th>
+                <th className={th}>Last scored</th>
+                <th className={th}>Joined</th>
+              </tr>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td className={td}>
+                    <span className="block font-medium">
+                      {u.name}
+                      {u.role === 'admin' && (
+                        <span className="text-muted font-normal"> · admin</span>
+                      )}
+                    </span>
+                    <span className="text-muted block">{u.email}</span>
+                  </td>
+                  <td data-label="Setup" className={td}>
+                    <span className="flex flex-wrap gap-1.5">
+                      <Badge tone={u.keyOk ? 'ok' : 'bad'}>AI key</Badge>
+                      <Badge
+                        tone={
+                          u.telegramStatus === 'active'
+                            ? 'ok'
+                            : u.telegramStatus
+                              ? 'bad'
+                              : 'none'
+                        }
+                      >
+                        Telegram
+                        {u.telegramStatus && u.telegramStatus !== 'active'
+                          ? ` ${u.telegramStatus}`
+                          : ''}
+                      </Badge>
+                      <Badge
+                        tone={
+                          u.googleStatus === 'ok'
+                            ? 'ok'
+                            : u.googleStatus
+                              ? 'bad'
+                              : 'none'
+                        }
+                      >
+                        Google
+                        {u.googleStatus && u.googleStatus !== 'ok'
+                          ? ` ${u.googleStatus}`
+                          : ''}
+                      </Badge>
+                    </span>
+                    {!u.onboardedAt && (
+                      <span className="text-muted mt-1 block text-xs">
+                        Setup not finished
+                      </span>
+                    )}
+                  </td>
+                  <td
+                    data-label="Last scored"
+                    className={`${td} text-muted whitespace-nowrap`}
+                  >
+                    <span title={when(u.lastScoredAt)}>
+                      {ago(u.lastScoredAt, now)}
+                    </span>
+                  </td>
+                  <td
+                    data-label="Joined"
+                    className={`${td} text-muted whitespace-nowrap`}
+                  >
+                    {when(u.createdAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
 
-      <Card title="Runs">
-        <ul className="divide-line mt-3 divide-y text-sm">
-          {o.runs.map((r) => (
-            <li key={r.stage} className="py-2">
-              <span className="flex items-center gap-2 font-medium">
-                {r.stage.replace('_', ' ')}
-                {r.lastFail && (!r.lastOk || r.lastFail > r.lastOk) && (
-                  <Pill kind="bad">last run failed</Pill>
-                )}
-              </span>
-              <span className="text-muted block">
-                success {when(r.lastOk)} · failure {when(r.lastFail)}
-              </span>
-              <span className="text-muted block">{summary(r.stats)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <Section id="invites-h" title="Invites">
+        <div className="border-line border-b p-4">
+          <CreateInvite appUrl={env().APP_URL} />
+        </div>
+        {o.invites.length === 0 ? (
+          <p className="text-muted px-4 py-6 text-sm">No invites yet.</p>
+        ) : (
+          <table className={table}>
+            <thead className="border-line border-b">
+              <tr>
+                <th className={th}>Code</th>
+                <th className={th}>Status</th>
+                <th className={th}>Used by</th>
+                <th className={th}>Created</th>
+                <th className={th}>Expires</th>
+              </tr>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {o.invites.map((i) => {
+                const state = inviteState(i);
+                return (
+                  <tr key={i.code}>
+                    <td className={`${td} font-mono font-semibold`}>
+                      {i.code}
+                    </td>
+                    <td data-label="Status" className={td}>
+                      <Badge
+                        tone={
+                          state === 'open'
+                            ? 'ok'
+                            : state === 'expired'
+                              ? 'bad'
+                              : 'none'
+                        }
+                      >
+                        {state === 'open'
+                          ? 'Open'
+                          : state === 'used'
+                            ? 'Used'
+                            : 'Expired'}
+                      </Badge>
+                    </td>
+                    <td data-label="Used by" className={td}>
+                      {i.usedByName ?? <span className="text-muted">—</span>}
+                      {i.usedAt && (
+                        <span className="text-muted block text-xs">
+                          {when(i.usedAt)}
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      data-label="Created"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
+                      {when(i.createdAt)}
+                    </td>
+                    <td
+                      data-label="Expires"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
+                      {i.expiresAt ? when(i.expiresAt) : 'Never'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </Section>
+
+      <Section id="runs-h" title="Scheduled runs">
+        {o.runs.length === 0 ? (
+          <p className="text-muted px-4 py-6 text-sm">No runs yet.</p>
+        ) : (
+          <table className={table}>
+            <thead className="border-line border-b">
+              <tr>
+                <th className={th}>Job</th>
+                <th className={th}>Status</th>
+                <th className={th}>Last success</th>
+                <th className={th}>Last failure</th>
+                <th className={th}>Latest numbers</th>
+              </tr>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {o.runs.map((r) => {
+                const failed =
+                  !!r.lastFail && (!r.lastOk || r.lastFail > r.lastOk);
+                return (
+                  <tr key={r.stage}>
+                    <td className={`${td} font-medium whitespace-nowrap`}>
+                      {r.stage.replace('_', ' ')}
+                    </td>
+                    <td data-label="Status" className={td}>
+                      <Badge tone={failed ? 'bad' : r.lastOk ? 'ok' : 'none'}>
+                        {failed ? 'Failed' : r.lastOk ? 'OK' : 'Never ran'}
+                      </Badge>
+                    </td>
+                    <td
+                      data-label="Last success"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
+                      <span title={when(r.lastOk)}>{ago(r.lastOk, now)}</span>
+                    </td>
+                    <td
+                      data-label="Last failure"
+                      className={`${td} text-muted whitespace-nowrap`}
+                    >
+                      <span title={when(r.lastFail)}>
+                        {r.lastFail ? ago(r.lastFail, now) : '—'}
+                      </span>
+                    </td>
+                    <td data-label="Numbers" className={`${td} text-muted`}>
+                      {summary(r.stats)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </Section>
     </main>
   );
 }

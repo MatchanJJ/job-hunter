@@ -125,6 +125,18 @@ export async function getActiveRole(
   return r?.role ?? null;
 }
 
+/** The signed-in user's own name, email and role, for their Settings page. */
+export async function getAccountBasics(
+  db: Db,
+  userId: string,
+): Promise<{ name: string; email: string; role: Role } | null> {
+  const [r] = await db
+    .select({ name: users.name, email: users.email, role: users.role })
+    .from(users)
+    .where(eq(users.id, userId));
+  return r ?? null;
+}
+
 export async function hasOkGoogleConnection(
   db: Db,
   userId: string,

@@ -66,7 +66,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className="bg-surface text-muted hover:text-ink border-line fixed top-3 right-3 z-50 grid size-10 place-items-center rounded-full border shadow-sm transition-colors"
+      className="bg-surface text-muted hover:text-ink border-line absolute top-3 right-3 z-50 grid size-10 place-items-center rounded-full border shadow-sm transition-colors"
     >
       {theme === 'dark' ? <Sun /> : theme === 'light' ? <Moon /> : null}
     </button>

@@ -21,6 +21,27 @@ function Errs({ id, errs }: { id: string; errs?: string[] }) {
   );
 }
 
+// Shown as the empty textarea's placeholder: a filled-in version of the template, so people see the level of detail.
+const EXAMPLE_PROFILE =
+  "e.g. I'm a 3rd-year BSIT student at PUP Manila. Skills: React, Next.js, TypeScript, Python. Projects: an inventory web app for our student org, a Python script that tracks bus schedules. Available 20 hours/week, weekday evenings and weekends (PH time). Looking for: remote part-time or internship roles in web development. Minimum pay: $4/hour. Not interested in: cold calling, data entry, sales.";
+
+const KEYWORD_EXAMPLES = [
+  'react',
+  'web developer',
+  'python',
+  'wordpress',
+  'flutter',
+  'data analyst',
+];
+const EXCLUDE_EXAMPLES = [
+  'cold call',
+  'sales agent',
+  'telemarket',
+  'appointment setter',
+  'data entry',
+  'customer service',
+];
+
 function Chips({
   id,
   label,
@@ -29,6 +50,8 @@ function Chips({
   value,
   onChange,
   errs,
+  placeholder,
+  examples,
 }: {
   id: string;
   label: string;
@@ -37,14 +60,21 @@ function Chips({
   value: string[];
   onChange: (v: string[]) => void;
   errs?: string[];
+  placeholder: string;
+  examples: string[];
 }) {
   const [draft, setDraft] = useState('');
   // Server normalises (trim, lowercase, dedupe); this only avoids visible duplicates.
-  function add() {
-    const t = draft.trim().toLowerCase().replace(/\s+/g, ' ');
-    setDraft('');
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+  function addTerm(raw: string) {
+    const t = norm(raw);
     if (t && !value.includes(t) && value.length < max) onChange([...value, t]);
   }
+  function add() {
+    addTerm(draft);
+    setDraft('');
+  }
+  const unused = examples.filter((x) => !value.includes(norm(x)));
   return (
     <div className="mt-6 flex flex-col gap-2">
       <label htmlFor={id} className="font-medium">
@@ -88,11 +118,25 @@ function Chips({
         disabled={value.length >= max}
         aria-describedby={hint ? `${id}-hint ${id}-err` : `${id}-err`}
         aria-invalid={errs?.length ? true : undefined}
-        placeholder={
-          value.length >= max ? `Maximum ${max}` : 'Type, then press Enter'
-        }
+        placeholder={value.length >= max ? `Maximum ${max}` : placeholder}
         className="field"
       />
+      {value.length < max && unused.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="text-muted">Examples:</span>
+          {unused.map((x) => (
+            <button
+              key={x}
+              type="button"
+              onClick={() => addTerm(x)}
+              aria-label={`Add ${x}`}
+              className="border-line text-muted hover:bg-subtle hover:text-ink rounded-full border border-dashed px-2.5 py-0.5 transition-colors"
+            >
+              + {x}
+            </button>
+          ))}
+        </div>
+      )}
       <Errs id={`${id}-err`} errs={errs} />
     </div>
   );
@@ -100,10 +144,13 @@ function Chips({
 
 export function ProfileForm({
   initial,
+  template,
   next = '/onboarding/sheet',
   submitLabel = 'Save & continue',
 }: {
   initial: Values;
+  /** The brief's fill-in-the-brackets template, offered on demand (core can't be imported here). */
+  template: string;
   next?: string;
   submitLabel?: string;
 }) {
@@ -139,15 +186,30 @@ export function ProfileForm({
       <label htmlFor="profile-text" className="font-medium">
         About you
       </label>
+      <p id="profile-text-hint" className="text-muted mt-1 text-sm">
+        In 3–6 sentences: your course and year, skills, 1–3 projects, hours (PH
+        time), the roles you want, your minimum pay, and what you don&apos;t
+        want. The AI matches every job against this.
+      </p>
       <textarea
         id="profile-text"
         value={v.profileText}
         onChange={(e) => set('profileText', e.target.value)}
         rows={10}
-        aria-describedby="profile-text-err"
+        placeholder={EXAMPLE_PROFILE}
+        aria-describedby="profile-text-hint profile-text-err"
         aria-invalid={errors.profileText?.length ? true : undefined}
         className="field mt-2 leading-relaxed"
       />
+      {!v.profileText.trim() && (
+        <button
+          type="button"
+          onClick={() => set('profileText', template)}
+          className="btn-secondary mt-2"
+        >
+          Start from the template
+        </button>
+      )}
       <Errs id="profile-text-err" errs={errors.profileText} />
 
       <Chips
@@ -158,6 +220,8 @@ export function ProfileForm({
         value={v.keywords}
         onChange={(x) => set('keywords', x)}
         errs={errors.keywords}
+        placeholder="e.g. react, then press Enter"
+        examples={KEYWORD_EXAMPLES}
       />
       <Chips
         id="exclude"
@@ -166,6 +230,8 @@ export function ProfileForm({
         value={v.excludeTerms}
         onChange={(x) => set('excludeTerms', x)}
         errs={errors.excludeTerms}
+        placeholder="e.g. cold call, then press Enter"
+        examples={EXCLUDE_EXAMPLES}
       />
 
       <div className="mt-6 flex flex-col gap-2">

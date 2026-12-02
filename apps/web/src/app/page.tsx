@@ -1,5 +1,6 @@
 import { getOnboardingStep } from '@jh/db';
 import Link from 'next/link';
+import { Check } from '@/components/icons';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/lib/db';
 import { entryRedirect, inviteDefault } from '@/lib/guard';
@@ -32,28 +33,52 @@ export default async function Home({
     redirect(entryRedirect(step));
   }
   const { error, invite, deleted } = await searchParams;
-  const note =
-    deleted === '1'
-      ? 'Your account is deleted. Your Google Sheet stays in your Drive.'
-      : error && Object.hasOwn(ERRORS, error)
-        ? ERRORS[error]
-        : '';
+  const deletedNote = deleted === '1';
+  const note = deletedNote
+    ? 'Your account is deleted. Your Google Sheet stays in your Drive.'
+    : error && Object.hasOwn(ERRORS, error)
+      ? ERRORS[error]
+      : '';
   return (
-    <main className="mx-auto max-w-[480px] px-4 py-8">
-      <h1 className="text-2xl font-semibold">
+    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-4 py-8 sm:py-16">
+      <p className="flex items-center gap-2 font-semibold">
+        <img src="/icon.svg" alt="" width={28} height={28} />
+        Job Hunter
+      </p>
+      <h1 className="mt-10 text-3xl leading-tight font-semibold text-balance">
         Get job matches from OnlineJobs.ph, sent to your Telegram.
       </h1>
-      <ul className="mt-4 list-disc pl-5">
-        <li>We check OnlineJobs.ph every morning</li>
-        <li>AI scores each job against your profile</li>
-        <li>Strong matches go straight to Telegram</li>
+      <ul className="mt-6 flex flex-col gap-3">
+        {[
+          'We check OnlineJobs.ph every morning',
+          'AI scores each job against your profile',
+          'Strong matches go straight to Telegram',
+        ].map((t) => (
+          <li key={t} className="flex items-start gap-3">
+            <span className="bg-primary/12 text-primary mt-0.5 grid size-6 place-items-center rounded-full text-sm">
+              <Check />
+            </span>
+            {t}
+          </li>
+        ))}
       </ul>
-      <p aria-live="polite" className="mt-4 text-sm font-medium">
-        {note}
-      </p>
+      <div aria-live="polite">
+        {note && (
+          <p
+            role={deletedNote ? 'status' : 'alert'}
+            className={`mt-8 rounded-[10px] px-4 py-3 text-sm font-medium ${
+              deletedNote
+                ? 'bg-success/12 text-ink'
+                : 'bg-danger/10 text-danger'
+            }`}
+          >
+            {note}
+          </p>
+        )}
+      </div>
       <LandingForm invite={inviteDefault(invite)} />
-      <footer className="mt-12 text-sm">
-        <Link href="/privacy" className="text-primary underline">
+      <footer className="text-muted mt-auto pt-12 text-sm">
+        <Link href="/privacy" className="link">
           Privacy
         </Link>
       </footer>

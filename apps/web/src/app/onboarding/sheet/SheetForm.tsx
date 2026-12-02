@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { Check } from '@/components/icons';
 import { createUserSheet } from './actions';
 
 type Problem = 'reconnect' | 'retry' | null;
@@ -25,18 +26,19 @@ export function SheetForm({ initialUrl }: { initialUrl: string | null }) {
     });
   }
 
-  const primary =
-    'bg-primary text-surface inline-flex h-12 w-full items-center justify-center rounded-[10px] font-medium disabled:opacity-60';
+  const primary = 'btn-primary w-full';
 
   if (url)
     return (
       <div aria-live="polite" className="mt-6 flex flex-col gap-3">
-        <p className="text-success font-medium">✓ Sheet ready</p>
+        <p className="text-success flex items-center gap-2 font-medium">
+          <Check /> Sheet ready
+        </p>
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary underline"
+          className="link self-start"
         >
           Open sheet
         </a>

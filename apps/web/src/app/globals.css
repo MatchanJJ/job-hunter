@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 :root {
+  color-scheme: light;
   --ink: #0f172a;
   --muted: #475569;
   --surface: #ffffff;
@@ -14,6 +15,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --ink: #f1f5f9;
     --muted: #94a3b8;
     --surface: #0f172a;
@@ -38,7 +40,115 @@
   --color-warning: var(--warning);
 }
 
+/* Browser surfaces carry the palette too: native controls, caret, selection, focus. */
+html {
+  accent-color: var(--primary);
+  caret-color: var(--primary);
+}
+::selection {
+  background: color-mix(in oklab, var(--primary) 28%, transparent);
+}
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* One vocabulary for every control (DESIGN-BRIEF §4: 48 px primary, 10 px radius). */
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding-inline: 1rem;
+  border-radius: 10px;
+  font-weight: 500;
+  background: var(--primary);
+  color: var(--surface);
+  transition:
+    background-color 150ms ease-out,
+    transform 100ms ease-out;
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--primary) 86%, var(--ink));
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 150ms ease-out;
+  &:hover:not(:disabled) {
+    background: var(--subtle);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 3rem;
+  padding-inline: 1rem;
+  border-radius: 10px;
+  font-weight: 500;
+  background: var(--danger);
+  color: var(--surface);
+  transition: background-color 150ms ease-out;
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--danger) 86%, var(--ink));
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+@utility field {
+  min-height: 3rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color 150ms ease-out;
+  &:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--line) 50%, var(--muted));
+  }
+  &:disabled {
+    background: var(--subtle);
+    cursor: not-allowed;
+  }
+}
+
+@utility link {
+  color: var(--primary);
+  text-decoration-line: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }

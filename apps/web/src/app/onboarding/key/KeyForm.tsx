@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { Check } from '@/components/icons';
 import { saveLlmKey } from './actions';
 
 type Provider = 'groq' | 'gemini';
@@ -60,13 +61,13 @@ export function KeyField({
           autoComplete="off"
           spellCheck={false}
           required
-          className="border-line bg-surface h-12 min-w-0 flex-1 rounded-[10px] border px-3"
+          className="field flex-1 font-mono"
         />
         <button
           type="button"
           onClick={() => setShow(!show)}
           aria-pressed={show}
-          className="border-line h-12 rounded-[10px] border px-3"
+          className="btn-secondary h-12 w-16"
         >
           {show ? 'Hide' : 'Show'}
         </button>
@@ -78,11 +79,7 @@ export function KeyField({
       <p role="alert" aria-live="polite" className="text-danger text-sm">
         {error}
       </p>
-      <button
-        type="submit"
-        disabled={pending}
-        className="bg-primary text-surface h-12 rounded-[10px] font-medium disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className="btn-primary">
         {pending ? 'Checking your key…' : 'Test & save'}
       </button>
     </form>
@@ -98,7 +95,9 @@ function Saved({
 }) {
   return (
     <div aria-live="polite" className="mt-4">
-      <p className="text-success font-medium">✓ Saved ••••{last4}</p>
+      <p className="text-success flex items-center gap-2 font-medium">
+        <Check /> Saved <span className="font-mono">••••{last4}</span>
+      </p>
       {rateLimited && (
         <p className="text-muted mt-1 text-sm">
           The key is valid but rate-limited right now. Saved — it&apos;ll work
@@ -125,8 +124,10 @@ export function KeyForm() {
           {(['groq', 'gemini'] as const).map((p) => (
             <label
               key={p}
-              className={`flex h-10 cursor-pointer items-center justify-center rounded-lg has-[:focus-visible]:outline-2 ${
-                provider === p ? 'bg-primary text-surface' : ''
+              className={`flex h-10 cursor-pointer items-center justify-center rounded-lg font-medium transition-colors has-[:focus-visible]:outline-2 ${
+                provider === p
+                  ? 'bg-primary text-surface'
+                  : 'text-muted hover:bg-subtle hover:text-ink'
               }`}
             >
               <input
@@ -139,7 +140,15 @@ export function KeyForm() {
               />
               {NAME[p]}
               {p === 'groq' && (
-                <span className="ml-2 text-xs opacity-80">easiest</span>
+                <span
+                  className={`ml-2 rounded-full px-1.5 py-0.5 text-xs ${
+                    provider === p
+                      ? 'bg-surface/20'
+                      : 'bg-primary/12 text-primary'
+                  }`}
+                >
+                  easiest
+                </span>
               )}
             </label>
           ))}
@@ -155,10 +164,7 @@ export function KeyForm() {
           onSaved={setPrimary}
         />
       )}
-      <a
-        href="/help/llm-keys"
-        className="text-primary mt-4 inline-block underline"
-      >
+      <a href="/help/llm-keys" className="link mt-4 inline-block">
         How do I get a free key? (2 min)
       </a>
       {primary && (
@@ -180,7 +186,7 @@ export function KeyForm() {
               <button
                 type="button"
                 onClick={() => setBackup(true)}
-                className="text-primary underline"
+                className="link"
               >
                 + Add a backup key (optional)
               </button>
@@ -189,7 +195,7 @@ export function KeyForm() {
           <button
             type="button"
             onClick={() => router.push('/onboarding/profile')}
-            className="bg-primary text-surface mt-8 h-12 w-full rounded-[10px] font-medium"
+            className="btn-primary mt-8 w-full"
           >
             Continue
           </button>

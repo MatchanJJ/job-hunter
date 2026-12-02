@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">
       <h1 className="text-2xl font-semibold">Privacy</h1>
-      <p className="mt-2 font-medium">
+      <p className="bg-subtle border-line mt-4 rounded-[10px] border p-4 font-medium">
         The admin can see whether your setup is working. The admin can&apos;t
         see your profile, your matches or what you applied to.
       </p>
@@ -37,7 +37,7 @@ export default function Privacy() {
       </p>
 
       <p className="mt-8">
-        <Link href="/" className="text-primary underline">
+        <Link href="/" className="link">
           Back
         </Link>
       </p>

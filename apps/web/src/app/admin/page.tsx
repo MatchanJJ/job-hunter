@@ -1,5 +1,7 @@
 import { adminOverview } from '@jh/db';
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { Alert, Check } from '@/components/icons';
 import { getDb } from '@/lib/db';
 import { env } from '@/lib/env';
 import { requireAdmin } from '@/lib/session';
@@ -13,11 +15,13 @@ const fmt = new Intl.DateTimeFormat('en-US', {
 });
 const when = (d: Date | null) => (d ? fmt.format(d) : '—');
 
-/** Top-level numbers only, e.g. "scored 3 · failed 0". */
-function summary(stats: Record<string, unknown>): string {
-  const parts = Object.entries(stats)
+/** Top-level numbers only, e.g. "scored 3 · failed 0"; camelCase keys read as words. */
+function summary(stats: Record<string, unknown> | null): string {
+  const parts = Object.entries(stats ?? {})
     .filter(([, v]) => typeof v === 'number')
-    .map(([k, v]) => `${k} ${v}`);
+    .map(
+      ([k, v]) => `${k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()} ${v}`,
+    );
   return parts.length ? parts.join(' · ') : '—';
 }
 
@@ -34,8 +38,10 @@ const Pill = ({
   children: ReactNode;
 }) => (
   <span
-    className={`rounded-full px-2 py-0.5 text-xs font-medium ${PILLS[kind]}`}
+    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${PILLS[kind]}`}
   >
+    {kind === 'ok' && <Check />}
+    {kind === 'bad' && <Alert />}
     {children}
   </span>
 );
@@ -45,9 +51,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section
       aria-labelledby={id}
-      className="border-line bg-surface mt-4 rounded-xl border p-4 shadow-sm"
+      className="bg-surface mt-4 rounded-xl p-4 shadow-[0_1px_2px_rgb(15_23_42/0.06),0_4px_14px_rgb(15_23_42/0.06)] dark:shadow-none dark:ring-1 dark:ring-[var(--line)]"
     >
-      <h2 id={id} className="text-xl font-semibold">
+      <h2 id={id} className="text-lg font-semibold">
         {title}
       </h2>
       {children}
@@ -60,7 +66,15 @@ export default async function Admin() {
   const o = await adminOverview(getDb());
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-semibold">Admin</h1>
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Admin</h1>
+        <Link href="/settings" className="link text-sm">
+          Back to settings
+        </Link>
+      </div>
+      <p className="text-muted mt-1">
+        Setup status only. Profiles, matches and decisions stay private.
+      </p>
 
       <Card title="Invite codes">
         <CreateInvite appUrl={env().APP_URL} />
@@ -87,9 +101,7 @@ export default async function Admin() {
                 <span className="text-muted">{u.email}</span>
               </span>
               <span className="flex flex-wrap items-center gap-2">
-                <Pill kind={u.keyOk ? 'ok' : 'bad'}>
-                  Key {u.keyOk ? '✓' : '✗'}
-                </Pill>
+                <Pill kind={u.keyOk ? 'ok' : 'bad'}>Key</Pill>
                 <Pill
                   kind={
                     u.telegramStatus === 'active'
@@ -99,10 +111,12 @@ export default async function Admin() {
                         : 'none'
                   }
                 >
-                  Telegram{' '}
-                  {u.telegramStatus === 'active'
-                    ? '✓'
-                    : (u.telegramStatus ?? '—')}
+                  Telegram
+                  {u.telegramStatus && u.telegramStatus !== 'active'
+                    ? ` ${u.telegramStatus}`
+                    : !u.telegramStatus
+                      ? ' —'
+                      : ''}
                 </Pill>
                 <Pill
                   kind={
@@ -113,8 +127,12 @@ export default async function Admin() {
                         : 'none'
                   }
                 >
-                  Google{' '}
-                  {u.googleStatus === 'ok' ? '✓' : (u.googleStatus ?? '—')}
+                  Google
+                  {u.googleStatus && u.googleStatus !== 'ok'
+                    ? ` ${u.googleStatus}`
+                    : !u.googleStatus
+                      ? ' —'
+                      : ''}
                 </Pill>
                 <span className="text-muted">
                   scored {when(u.lastScoredAt)} · joined {when(u.createdAt)}
@@ -129,7 +147,12 @@ export default async function Admin() {
         <ul className="divide-line mt-3 divide-y text-sm">
           {o.runs.map((r) => (
             <li key={r.stage} className="py-2">
-              <span className="font-medium">{r.stage}</span>
+              <span className="flex items-center gap-2 font-medium">
+                {r.stage.replace('_', ' ')}
+                {r.lastFail && (!r.lastOk || r.lastFail > r.lastOk) && (
+                  <Pill kind="bad">last run failed</Pill>
+                )}
+              </span>
               <span className="text-muted block">
                 success {when(r.lastOk)} · failure {when(r.lastFail)}
               </span>

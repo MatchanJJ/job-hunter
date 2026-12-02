@@ -11,12 +11,12 @@ export function LandingForm({ invite }: { invite: string }) {
         defaultValue={invite}
         maxLength={32}
         autoComplete="off"
-        className="border-line bg-surface h-12 rounded-[10px] border px-3"
+        autoCapitalize="characters"
+        spellCheck={false}
+        placeholder="ABCD-1234"
+        className="field font-mono tracking-wide uppercase"
       />
-      <button
-        type="submit"
-        className="bg-primary h-12 w-full rounded-[10px] font-medium text-white"
-      >
+      <button type="submit" className="btn-primary mt-1 w-full">
         Continue with Google
       </button>
       <p className="text-muted text-sm">

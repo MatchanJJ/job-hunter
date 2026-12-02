@@ -8,8 +8,7 @@ import { deleteAccount, removeLlmKey } from './actions';
 
 type Provider = 'groq' | 'gemini';
 const NAME: Record<Provider, string> = { groq: 'Groq', gemini: 'Gemini' };
-const secondary =
-  'border-line h-10 rounded-[10px] border px-3 text-sm font-medium disabled:opacity-60';
+const secondary = 'btn-secondary';
 
 /** One AI key row: saved key with Replace/Remove, or an empty slot with Add. */
 export function KeyRow({
@@ -47,7 +46,12 @@ export function KeyRow({
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1">
-          {NAME[provider]} {last4 ? `••••${last4}` : '—'}
+          {NAME[provider]}{' '}
+          {last4 ? (
+            <span className="font-mono">••••{last4}</span>
+          ) : (
+            <span className="text-muted">not added</span>
+          )}
           {priority === 2 && last4 && (
             <span className="text-muted text-sm"> (backup)</span>
           )}
@@ -126,7 +130,7 @@ export function CreateSheetButton() {
             }
           })
         }
-        className="bg-primary text-surface h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
+        className="btn-primary w-full"
       >
         {pending ? 'Creating your sheet…' : 'Create my sheet'}
       </button>
@@ -148,7 +152,7 @@ export function DeleteAccount() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="border-danger text-danger mt-3 h-12 w-full rounded-[10px] border font-medium"
+        className="border-danger/60 text-danger hover:bg-danger/8 mt-3 h-12 w-full rounded-[10px] border font-medium transition-colors"
       >
         Delete my account
       </button>
@@ -160,7 +164,6 @@ export function DeleteAccount() {
         e.preventDefault();
         setError('');
         start(async () => {
-          // On success the action redirects, so a return means it was refused.
           try {
             const r = await deleteAccount(text);
             if (r.ok) window.location.assign('/?deleted=1');
@@ -184,8 +187,10 @@ export function DeleteAccount() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
         aria-describedby="confirm-delete-err"
-        className="border-line bg-surface h-12 rounded-[10px] border px-3"
+        className="field font-mono"
       />
       <p
         id="confirm-delete-err"
@@ -202,14 +207,14 @@ export function DeleteAccount() {
             setOpen(false);
             setText('');
           }}
-          className="border-line h-12 flex-1 rounded-[10px] border font-medium"
+          className="btn-secondary h-12 flex-1 text-base"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={pending || text !== 'DELETE'}
-          className="bg-danger text-surface h-12 flex-1 rounded-[10px] font-medium disabled:opacity-60"
+          className="btn-danger flex-1"
         >
           {pending ? 'Deleting…' : 'Delete my account'}
         </button>

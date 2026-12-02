@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Check } from '@/components/icons';
 import { startPollLoop } from '@/lib/poll-loop';
 import { pollTelegramLink, startTelegramLink } from './actions';
 
@@ -76,18 +77,20 @@ export function TelegramForm({
     });
   }
 
-  const primary =
-    'bg-primary text-surface inline-flex h-12 w-full items-center justify-center rounded-[10px] font-medium';
+  const primary = 'btn-primary w-full';
 
   return (
     <div className="mt-6 flex flex-col gap-3">
       <p aria-live="polite" className="min-h-6">
         {phase === 'waiting' && (
-          <span className="text-muted">Waiting for you in Telegram…</span>
+          <span className="text-muted inline-flex items-center gap-2">
+            <span className="bg-primary size-2 animate-pulse rounded-full motion-reduce:animate-none" />
+            Waiting for you in Telegram…
+          </span>
         )}
         {phase === 'linked' && (
-          <span className="text-success font-medium">
-            ✓ {username ? `Linked as @${username}` : 'Linked'}
+          <span className="text-success inline-flex items-center gap-2 font-medium">
+            <Check /> {username ? `Linked as @${username}` : 'Linked'}
           </span>
         )}
         {phase === 'timeout' && (
@@ -106,8 +109,8 @@ export function TelegramForm({
       </p>
       {linked && phase === 'idle' && (
         <>
-          <p className="text-success font-medium">
-            ✓{' '}
+          <p className="text-success flex items-center gap-2 font-medium">
+            <Check />
             {linked.username
               ? `Already linked as @${linked.username}`
               : 'Already linked'}
@@ -122,7 +125,12 @@ export function TelegramForm({
           type="button"
           onClick={() => void open()}
           disabled={starting}
-          className={primary}
+          // Already linked: Continue is the main action, re-linking is secondary.
+          className={
+            linked && phase === 'idle'
+              ? 'btn-secondary h-12 w-full text-base'
+              : primary
+          }
         >
           {phase === 'timeout'
             ? 'Try again'

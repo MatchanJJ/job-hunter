@@ -7,11 +7,7 @@ export default function Error({ reset }: { error: Error; reset: () => void }) {
       <p className="text-muted mt-2">
         We couldn&apos;t load this page. Check your connection and try again.
       </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="bg-primary text-surface mt-6 h-12 w-full rounded-[10px] font-medium"
-      >
+      <button type="button" onClick={reset} className="btn-primary mt-6 w-full">
         Try again
       </button>
     </main>

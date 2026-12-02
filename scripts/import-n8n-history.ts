@@ -6,7 +6,8 @@
  * Jobs: missing ids are inserted, existing rows stay untouched. user_jobs: a decided
  * status (applied/saved/skipped) beats an undecided one, between two decided rows the
  * later decided_at wins, otherwise the existing row is kept. Written rows get
- * synced_at/sheet_row NULL so they fill the user's new sheet. Prints counts only.
+ * synced_at NULL (re-synced); new rows also get sheet_row NULL, existing rows keep theirs
+ * so sheet sync updates the old line instead of appending a duplicate (R90). Prints counts only.
  * Env: DATABASE_URL (required).
  */
 import { readFileSync } from 'node:fs';
@@ -22,8 +23,30 @@ export type ImportCounts = {
   jobsExisting: number;
   userJobsWritten: number;
   userJobsKept: number;
+  jobOnly: number;
   skipped: number;
 };
+
+export const EXPECTED_COLUMNS = [
+  'job_id',
+  'keyword',
+  'title',
+  'url',
+  'found_at',
+  'employment_type',
+  'salary',
+  'hours_per_week',
+  'skills',
+  'description',
+  'score',
+  'fit',
+  'reasons',
+  'red_flags',
+  'status',
+  'alerted_at',
+  'applied_at',
+  'updated_at',
+];
 
 const DECIDED = new Set(['applied', 'saved', 'skipped']);
 const CHUNK = 500;
@@ -54,12 +77,17 @@ export async function importHistory(
   csvText: string,
   dryRun: boolean,
 ): Promise<ImportCounts> {
+  let headers: string[] = [];
   const records = parse(csvText, {
-    columns: true,
+    columns: (h: string[]) => (headers = h),
+    skip_records_with_empty_values: true,
     skip_empty_lines: true,
     bom: true,
     relax_column_count: true,
   }) as Record<string, string>[];
+  const missing = EXPECTED_COLUMNS.filter((c) => !headers.includes(c));
+  if (missing.length)
+    throw new Error(`CSV is missing columns: ${missing.join(', ')}`);
   const mapped = records.map(mapN8nRow);
   const good = mapped.filter((m) => m !== null);
   const counts: ImportCounts = {
@@ -67,6 +95,7 @@ export async function importHistory(
     jobsExisting: 0,
     userJobsWritten: 0,
     userJobsKept: 0,
+    jobOnly: good.filter((m) => !m.userJob).length,
     skipped: mapped.length - good.length,
   };
   const jobRows = [...new Map(good.map((m) => [m.job.id, m.job])).values()];
@@ -126,7 +155,6 @@ export async function importHistory(
               decidedAt: sql`excluded.decided_at`,
               updatedAt: sql`excluded.updated_at`,
               syncedAt: null,
-              sheetRow: null,
             },
           });
       counts.userJobsWritten = rows.length;
@@ -159,7 +187,7 @@ async function main(): Promise<void> {
     const verb = values['dry-run'] ? 'would write' : 'wrote';
     console.log(
       `${verb}: ${c.jobsInserted} jobs inserted, ${c.jobsExisting} jobs existing, ` +
-        `${c.userJobsWritten} user_jobs written, ${c.userJobsKept} user_jobs kept, ${c.skipped} rows skipped`,
+        `${c.userJobsWritten} user_jobs written, ${c.userJobsKept} user_jobs kept, ${c.jobOnly} job only (no user_jobs row), ${c.skipped} rows skipped`,
     );
   } finally {
     await db.$client.end();

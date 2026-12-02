@@ -53,8 +53,8 @@ export function mapN8nRow(
   const keyword = text(row.keyword);
   const job: N8nJob = {
     id,
-    url: row.url ?? '',
-    title: row.title ?? '',
+    url: (row.url ?? '').trim(),
+    title: (row.title ?? '').trim(),
     employmentType: text(row.employment_type),
     salary: text(row.salary),
     hoursPerWeek: text(row.hours_per_week),
@@ -64,12 +64,14 @@ export function mapN8nRow(
     keywordsHit: keyword ? [keyword] : [],
     foundAt,
   };
-  const status = (row.status ?? '').trim();
+  const status = (row.status ?? '').trim().toLowerCase();
   if (!USER_STATUSES.has(status)) return { job, userJob: null }; // new / enriched / unknown
   const updatedAt = date(row.updated_at) ?? foundAt;
   const n = Number.parseInt(row.score ?? '', 10);
   const score = n >= 0 && n <= 100 ? n : null;
-  const fit = ['strong', 'possible', 'weak'].find((f) => f === row.fit?.trim());
+  const fit = ['strong', 'possible', 'weak'].find(
+    (f) => f === row.fit?.trim().toLowerCase(),
+  );
   return {
     job,
     userJob: {

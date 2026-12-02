@@ -23,6 +23,19 @@ const base = {
 };
 
 describe('mapN8nRow', () => {
+  it('trims url/title and lowercases status and fit', () => {
+    const m = mapN8nRow({
+      ...base,
+      url: ' u ',
+      title: ' T ',
+      status: ' Applied ',
+      score: '70',
+      fit: ' Strong ',
+    })!;
+    expect(m.job).toMatchObject({ url: 'u', title: 'T' });
+    expect(m.userJob).toMatchObject({ status: 'applied', fit: 'strong' });
+  });
+
   it.each(['new', 'enriched'])('%s rows create job only', (status) => {
     const m = mapN8nRow({ ...base, status })!;
     expect(m.userJob).toBeNull();

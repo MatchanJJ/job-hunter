@@ -53,6 +53,28 @@ describe('resolveUser', () => {
 });
 
 describe('importHistory', () => {
+  it('rejects mismatched headers listing only the names', async () => {
+    const { db, userId } = await setup();
+    const bad = csv(row({}))
+      .replace('status,', 'Status,')
+      .replace('fit,', 'Fit,');
+    const p = importHistory(db, userId, bad, false);
+    await expect(p).rejects.toThrow('CSV is missing columns: fit, status');
+    await expect(p).rejects.not.toThrow(/ojph_1/);
+    expect(await db.select().from(jobs)).toHaveLength(0);
+  });
+
+  it('ignores all-empty rows', async () => {
+    const { db, userId } = await setup();
+    const r = await importHistory(
+      db,
+      userId,
+      csv(row({}), ',,,,,,,,,,,,,,,,,,'),
+      true,
+    );
+    expect(r.skipped).toBe(0);
+  });
+
   it('dry run writes nothing but reports counts', async () => {
     const { db, userId } = await setup();
     const c = csv(row({}), row({ job_id: 'ojph_2', status: 'new' }));
@@ -62,6 +84,7 @@ describe('importHistory', () => {
       jobsExisting: 0,
       userJobsWritten: 1,
       userJobsKept: 0,
+      jobOnly: 1,
       skipped: 0,
     });
     expect(await db.select().from(jobs)).toHaveLength(0);
@@ -137,7 +160,7 @@ describe('importHistory', () => {
         status: 'applied',
         score: 90,
         syncedAt: null,
-        sheetRow: null,
+        sheetRow: 7, // R90: keep the sheet line so sync updates it
       });
     });
 

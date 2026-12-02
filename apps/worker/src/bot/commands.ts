@@ -122,6 +122,13 @@ export function registerCommands(bot: Composer<C>, deps: Deps): void {
   // /help, unknown commands and any other message.
   bot.on(
     'message',
-    linked((ctx) => reply(ctx, HELP)),
+    linked((ctx) =>
+      reply(
+        ctx,
+        `${HELP}
+
+Setup guide: ${escapeHtml(appUrl)}/help`,
+      ),
+    ),
   );
 }

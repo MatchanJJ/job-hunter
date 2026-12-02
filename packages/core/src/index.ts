@@ -52,3 +52,4 @@ export {
   refreshAccessToken,
   type SheetsClient,
 } from './sheets/client';
+export { mapN8nRow, type N8nJob, type N8nUserJob } from './import/n8nCsv';

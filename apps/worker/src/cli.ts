@@ -6,6 +6,7 @@ const names = [
   'daily',
   'digest',
   'expire',
+  'housekeeping',
   'score',
   'sheetSync',
   'weekly',

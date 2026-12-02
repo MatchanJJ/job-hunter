@@ -16,6 +16,7 @@
     "@jh/core": "workspace:*",
     "@jh/db": "workspace:*",
     "@types/node": "^22.20.7",
+    "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
     "eslint": "^10.16.0",
     "prettier": "^3.10.1",

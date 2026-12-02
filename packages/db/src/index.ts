@@ -16,3 +16,4 @@ export * from './queries/google';
 export * from './queries/settings';
 export * from './queries/admin';
 export * from './queries/sync';
+export * from './queries/housekeeping';

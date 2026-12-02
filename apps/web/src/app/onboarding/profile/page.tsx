@@ -17,8 +17,9 @@ export default async function ProfileStep() {
       }
     >
       <ProfileForm
+        template={PROFILE_TEMPLATE}
         initial={{
-          profileText: saved?.profileText ?? PROFILE_TEMPLATE,
+          profileText: saved?.profileText ?? '',
           keywords: saved?.keywords ?? [],
           excludeTerms: saved?.excludeTerms ?? [],
           minScore: saved?.minScore ?? 75,

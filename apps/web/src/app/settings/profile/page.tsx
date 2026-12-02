@@ -36,10 +36,11 @@ export default async function ProfileSettings() {
         </section>
       )}
       <ProfileForm
+        template={PROFILE_TEMPLATE}
         next="/settings"
         submitLabel="Save changes"
         initial={{
-          profileText: v.profile?.profileText ?? PROFILE_TEMPLATE,
+          profileText: v.profile?.profileText ?? '',
           keywords: v.profile?.keywords ?? [],
           excludeTerms: v.profile?.excludeTerms ?? [],
           minScore: v.profile?.minScore ?? 75,

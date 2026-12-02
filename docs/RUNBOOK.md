@@ -27,7 +27,7 @@ This covers inviting people, running the pilot, moving off n8n, and rolling back
 
    Scoring runs 5 users at a time with each key's requests 45 s apart, so the chain grows with the number of users. For the pilot (3–5 users) this is fine. **Before inviting the rest of the class (step 5), check this again with the pilot running.** If `chain` is over about 40 minutes, ask Claude to raise the scoring concurrency before more people join.
 
-4. **Decide the first-run backlog.** A new user's first 08:00 run scores up to 10 days of matching jobs and alerts every strong match at once, about one message per second. That's the open question from Phase 3: keep it (a friendly "here's what you missed"), or cap it. Tell Claude before inviting if you want it capped.
+4. **First-run backlog (decided: cap at 5).** A new user's first 08:00 run scores up to 10 days of matching jobs but sends only the 5 best as alerts; the rest show in their 8 PM digest, `/top` and their sheet. From the next run on, every new strong match is alerted.
 
 ## 2. Pilot (3–5 friends, 7 days)
 

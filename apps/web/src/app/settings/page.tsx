@@ -70,7 +70,10 @@ export default async function Settings() {
     <main className="mx-auto max-w-[480px] px-4 py-8">
       <h1 className="text-2xl font-semibold">Settings</h1>
       <p className="text-muted mt-1">
-        Matches arrive after the 8 AM run. Your digest comes at 8 PM.
+        Matches arrive after the 8 AM run. Your digest comes at 8 PM.{' '}
+        <Link href="/help" className="link">
+          Setup guide
+        </Link>
       </p>
 
       <Card title="Profile & filters" pill={v.profile ? 'working' : 'unset'}>

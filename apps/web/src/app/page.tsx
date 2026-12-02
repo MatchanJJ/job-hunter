@@ -77,7 +77,10 @@ export default async function Home({
         )}
       </div>
       <LandingForm invite={inviteDefault(invite)} />
-      <footer className="text-muted mt-auto pt-12 text-sm">
+      <footer className="text-muted mt-auto flex gap-4 pt-12 text-sm">
+        <Link href="/help" className="link">
+          Setup guide
+        </Link>
         <Link href="/privacy" className="link">
           Privacy
         </Link>

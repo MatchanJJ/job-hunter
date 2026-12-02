@@ -247,6 +247,7 @@ describe('bot', () => {
       '/help',
     ])
       expect(a).toContain(c);
+    expect(a).toContain('Setup guide: https://app.test/help');
   });
 
   it('/top empty', async () => {

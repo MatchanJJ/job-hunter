@@ -164,7 +164,7 @@ export function KeyForm() {
           onSaved={setPrimary}
         />
       )}
-      <a href="/help/llm-keys" className="link mt-4 inline-block">
+      <a href="/help#ai-key" className="link mt-4 inline-block">
         How do I get a free key? (2 min)
       </a>
       {primary && (

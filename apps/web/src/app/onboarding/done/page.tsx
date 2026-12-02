@@ -13,6 +13,13 @@ export default async function Done() {
         Your first matches arrive after tomorrow&apos;s 8 AM run. Your digest
         comes at 8 PM.
       </p>
+      <p className="text-muted mt-2 text-sm">
+        How alerts, buttons and commands work:{' '}
+        <Link href="/help#daily" className="link">
+          setup guide
+        </Link>
+        .
+      </p>
       <p className="mt-8 flex flex-col gap-3">
         {conn?.sheetUrl && (
           <a

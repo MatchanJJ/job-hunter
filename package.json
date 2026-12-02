@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=15000"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

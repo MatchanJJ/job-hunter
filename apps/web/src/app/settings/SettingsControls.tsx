@@ -12,12 +12,14 @@ const secondary = 'btn-secondary';
 
 /** One AI key row: saved key with Replace/Remove, or an empty slot with Add. */
 export function KeyRow({
+  label,
   provider,
   priority,
   last4,
   attention,
   onlyKey,
 }: {
+  label: string;
   provider: Provider;
   priority: 1 | 2;
   last4: string | null;
@@ -43,18 +45,18 @@ export function KeyRow({
   }
 
   return (
-    <li className="py-3">
+    <li className="py-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex-1">
-          {NAME[provider]}{' '}
-          {last4 ? (
-            <span className="font-mono">••••{last4}</span>
-          ) : (
-            <span className="text-muted">not added</span>
-          )}
-          {priority === 2 && last4 && (
-            <span className="text-muted text-sm"> (backup)</span>
-          )}
+        <span className="min-w-0 flex-1">
+          <span className="text-muted block text-sm">{label}</span>
+          <span className="block font-medium">
+            {NAME[provider]}{' '}
+            {last4 ? (
+              <span className="font-mono">••••{last4}</span>
+            ) : (
+              <span className="text-muted font-normal">not added</span>
+            )}
+          </span>
           {attention && (
             <span className="text-warning block text-sm">
               This key stopped working. Replace it.

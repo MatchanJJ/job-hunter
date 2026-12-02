@@ -36,14 +36,15 @@ Three words: **clear, trustworthy, light.** Not corporate, and not playful to th
 | --- | --- |
 | Layout | Single column, max width 480 px, centered; 16 px side padding on mobile |
 | Type | System UI stack (`ui-sans-serif, system-ui, …`); base 16 px; headings 24/20 px semibold |
-| Colors | Ink `#0F172A`, muted `#475569`, surface `#FFFFFF`, subtle bg `#F8FAFC`, border `#E2E8F0`, primary `#2563EB` (buttons, links), success `#16A34A`, warning `#D97706`, danger `#DC2626` |
+| Colors | Ink `#0F172A`, muted `#475569`, surface `#FFFFFF`, subtle bg `#F8FAFC`, border `#E2E8F0`, accent `#2563EB`, success `#16A34A`, warning `#D97706`, danger `#DC2626` |
 | Radius / shadow | 12 px cards, 10 px inputs and buttons; one soft shadow on cards only |
-| Buttons | Full width on mobile, 48 px tall, one primary per screen |
+| Color roles | Black and white carries the UI: primary buttons, selected tabs, progress, step markers and switches are ink on surface (near-black in light mode, near-white in dark). Blue is an accent only: links, focus rings, text selection, the score slider and value, small badges, and the example Telegram alert. Green, amber and red keep their status meanings |
+| Buttons | Full width on mobile, 48 px tall, one primary per screen. Primary is ink with surface text; secondary is surface with a 1 px border |
 | Dark mode | Follows the system (`prefers-color-scheme`), same hues adjusted for contrast |
 | Icons | Emoji in Telegram only. On web, small inline SVG checks and warnings, no icon library |
 | Accessibility | WCAG AA contrast, labels on every input, focus rings visible, errors announced (`aria-live`) |
 
-The palette is a starting point. If Mark has a portfolio palette, swap the primary color and keep the rest.
+The palette is a starting point. If Mark has a portfolio palette, swap the accent color and keep the rest.
 
 ## 5. Screens
 

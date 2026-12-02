@@ -468,14 +468,22 @@ describe('runScore', () => {
     for (let i = 1; i <= 7; i++) await seedUser(db, i, [G(`key-${i}`)]);
     let inFlight = 0;
     let max = 0;
+    // A gate instead of a fixed sleep: calls wait until 5 are in flight, then hold a moment so an
+    // over-eager runner would push past 5. DB latency no longer decides the result. The 2 s
+    // fallback keeps a runner that never reaches 5 from hanging (max < 5 then fails the test).
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const fallback = setTimeout(() => open(), 2000);
     const clock = { t: 0 };
     const llm = fakeLlm(clock, async () => {
       max = Math.max(max, ++inFlight);
-      await new Promise((r) => setTimeout(r, 20));
+      if (inFlight === 5) setTimeout(() => open(), 50);
+      await gate;
       inFlight--;
       return undefined as never;
     });
     const r = await runScore(deps(db, llm, clock, { concurrency: 5 }));
+    clearTimeout(fallback);
     expect(r.scored).toBe(7);
     expect(max).toBe(5);
   });

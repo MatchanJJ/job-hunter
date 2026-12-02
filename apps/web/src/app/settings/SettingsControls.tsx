@@ -163,7 +163,8 @@ export function DeleteAccount() {
           // On success the action redirects, so a return means it was refused.
           try {
             const r = await deleteAccount(text);
-            if (!r.ok) setError('Type DELETE in capitals to confirm.');
+            if (r.ok) window.location.assign('/?deleted=1');
+            else setError('Type DELETE in capitals to confirm.');
           } catch {
             setError("Couldn't delete your account. Try again.");
           }

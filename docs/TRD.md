@@ -102,15 +102,16 @@ Env is parsed with zod at startup. Missing or invalid values crash the process w
 
 | Route | Purpose | Auth |
 | --- | --- | --- |
-| `/` | Landing, invite-code field, "Continue with Google" | public |
+| `/` | Landing: "Join with your invite" (code required before Google) and a separate "Sign in with Google" for existing accounts | public |
 | `/api/auth/google/start` | Sets `oauth_state`, `oauth_verifier` and (optional) `invite` cookies, then redirects to Google | public |
 | `/api/auth/google/callback` | Exchanges the code, upserts the user (§6.2), sets the session, redirects to `/onboarding` or `/settings` | public |
 | `/api/auth/signout` | Clears the session | user |
 | `/onboarding/key` · `/profile` · `/sheet` · `/telegram` · `/done` | Wizard (FR-5–FR-9). The first unfinished step is computed server-side by `getOnboardingStep(userId)` | user |
-| `/settings` | FR-23 | user, onboarded |
+| `/settings` · `/profile` · `/keys` · `/connections` · `/account` | FR-23. Overview plus one page per area | user, onboarded |
 | `/admin` | FR-3, FR-24 | admin |
 | `/privacy` | FR-26 | public |
-| `/help/llm-keys` | Step-by-step for Groq and Gemini keys | public |
+| `/help` | Setup guide: sign-in, Groq and Gemini keys, profile, sheet, Telegram, day to day, fixes | public |
+| `/help/llm-keys` | Permanent redirect to `/help#ai-key` (old links) | public |
 
 ### 6.2 Google sign-in (FR-1, FR-2)
 

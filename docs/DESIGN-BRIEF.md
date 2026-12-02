@@ -34,7 +34,7 @@ Three words: **clear, trustworthy, light.** Not corporate, and not playful to th
 
 | Token | Value |
 | --- | --- |
-| Layout | Single column, max width 480 px, centered; 16 px side padding on mobile |
+| Layout | Phones: single column, max width 480 px, centered, 16 px side padding. From 768 px up, use the width: landing in two columns (pitch and an example alert left, join/sign-in card right); onboarding with a step rail beside the form; settings with a sidebar; the setup guide with a sticky contents list; admin full width (max about 1024 px) |
 | Type | System UI stack (`ui-sans-serif, system-ui, …`); base 16 px; headings 24/20 px semibold |
 | Colors | Ink `#0F172A`, muted `#475569`, surface `#FFFFFF`, subtle bg `#F8FAFC`, border `#E2E8F0`, primary `#2563EB` (buttons, links), success `#16A34A`, warning `#D97706`, danger `#DC2626` |
 | Radius / shadow | 12 px cards, 10 px inputs and buttons; one soft shadow on cards only |
@@ -47,18 +47,22 @@ The palette is a starting point. If Mark has a portfolio palette, swap the prima
 
 ## 5. Screens
 
-Each onboarding screen has a progress label ("Step 2 of 4"), a title, one short line of explanation, the form, and one primary button.
+Each onboarding screen has a progress label ("Step 2 of 4") with a 4-part progress bar on phones, or the step rail on wider screens, then a title, one short line of explanation, the form, and one primary button.
 
 **Landing `/`**
 - Title: "Get job matches from OnlineJobs.ph, sent to your Telegram."
 - Three bullets: "We check OnlineJobs.ph every morning" · "AI scores each job against your profile" · "Strong matches go straight to Telegram".
-- Invite code field (pre-filled from `?invite=`), then the [Continue with Google] button, then the Google trust line.
+- Two separate paths:
+  - **"New here? Join with your invite"**: invite code field (pre-filled from `?invite=`, formats itself as `ABCD-1234`), then [Continue with Google], disabled until the code is complete.
+  - **"Already joined?"**: a separate [Sign in with Google] button that needs no code.
+- The Google trust line under both.
+- On wide screens, an example alert (§6) labelled "Example alert in Telegram".
 - Footer: Privacy.
 
 **Step 1 — AI key** (label "Step 1 of 4")
 - Title: "Add your free AI key".
 - A Groq / Gemini segmented control, with Groq preselected and badged "easiest".
-- A key field (password type, with a show/hide eye), the key trust line, and the "How do I get a free key? (2 min)" link to `/help/llm-keys`.
+- A key field (password type, with a show/hide eye), the key trust line, and the "How do I get a free key? (2 min)" link to the setup guide's AI key section (`/help#ai-key`).
 - Button: [Test & save]. While testing: "Checking your key…".
 - Below it: "+ Add a backup key (optional)" for the other provider.
 
@@ -82,7 +86,9 @@ Each onboarding screen has a progress label ("Step 2 of 4"), a title, one short 
 - Title: "You're set 🎉" (the only emoji on the web). Body: "Your first matches arrive after tomorrow's 8 AM run. Your digest comes at 8 PM."
 - Links: Settings · Open my sheet.
 
-**Settings, Admin:** layout as in `APP-FLOW.md` §5–6, as cards. A status pill on each card: green "Working", amber "Needs attention", grey "Not set".
+**Settings:** a grouped overview (like iOS Settings): one row each for Profile & filters, AI keys, Google Sheet and Telegram with a one-line summary and a status pill (green "Working", amber "Needs attention", grey "Not set"); an Alerts on/off switch; Account, Admin (admins), Setup guide and Privacy. Each row opens its own page (profile, keys, Google & Telegram, account with the danger zone). A banner at the top when something needs attention.
+
+**Admin:** summary tiles (users, need attention, open invites, last daily collect), a users table with an "All / Need attention" filter, invites with a copy-link button and Open/Used/Expired badges, and a scheduled-runs table. Tables stack into labelled rows on phones. Content follows `APP-FLOW.md` §6.
 
 ## 6. Telegram message design
 

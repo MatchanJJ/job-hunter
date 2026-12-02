@@ -1,5 +1,14 @@
 import type { AlertJob } from '@jh/core';
-import { and, asc, desc, eq, gte, isNull } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+} from 'drizzle-orm';
 import type { Db } from '../client';
 import { jobs, profiles, telegramLinks, userJobs, users } from '../schema';
 
@@ -71,6 +80,42 @@ export async function markAlerted(
         eq(userJobs.userId, userId),
         eq(userJobs.jobId, jobId),
         eq(userJobs.status, 'scored'),
+      ),
+    );
+}
+
+/** Users among `userIds` who have had at least one alert before. */
+export async function everAlerted(
+  db: Db,
+  userIds: string[],
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ userId: userJobs.userId })
+    .from(userJobs)
+    .where(
+      and(inArray(userJobs.userId, userIds), isNotNull(userJobs.alertedAt)),
+    );
+  return new Set(rows.map((r) => r.userId));
+}
+
+/** First-run backlog: stamps alerted_at so these never alert, but keeps status 'scored' (digest, /top, sheet). */
+export async function skipBacklog(
+  db: Db,
+  userId: string,
+  jobIds: string[],
+  now: Date,
+): Promise<void> {
+  if (jobIds.length === 0) return;
+  await db
+    .update(userJobs)
+    .set({ alertedAt: now })
+    .where(
+      and(
+        eq(userJobs.userId, userId),
+        inArray(userJobs.jobId, jobIds),
+        eq(userJobs.status, 'scored'),
+        isNull(userJobs.alertedAt),
       ),
     );
 }

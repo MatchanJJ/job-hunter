@@ -181,7 +181,7 @@ The worker talks to everyone through one new bot that uses long polling, so it n
 
 5. Make yourself the admin so failure alerts ("🚨 collect failed", "0 jobs", decrypt problems) reach your chat. In the Neon SQL editor: `update users set role = 'admin' where email = '<your-email>';`
 
-6. Try `/top` and `/stats`. The first 08:00 run after linking sends every strong match not yet alerted from the last 10 days at once, about one message per second; after that, only new ones. From now on, strong matches arrive after the 08:00 run, the digest at 8 PM, and the weekly report on Sundays at 6 PM. `/pause` stops alerts, the digest and the weekly report; scoring continues.
+6. Try `/top` and `/stats`. A user's first 08:00 run sends only their 5 best matches; the rest show in the 8 PM digest, `/top` and the sheet. After that, every new strong match is alerted. From now on, strong matches arrive after the 08:00 run, the digest at 8 PM, and the weekly report on Sundays at 6 PM. `/pause` stops alerts, the digest and the weekly report; scoring continues.
 
 ## 11. Phase 4: the web app (Vercel + Google sign-in)
 

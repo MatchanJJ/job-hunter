@@ -3,7 +3,6 @@
 import { setAlertsPaused } from '@jh/db';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { getDb, getKeyring } from '@/lib/db';
 import { SESSION_COOKIE, requireUser } from '@/lib/session';
@@ -24,7 +23,7 @@ export async function setPaused(paused: unknown): Promise<void> {
 
 export async function deleteAccount(
   confirm: unknown,
-): Promise<{ ok: false; error: 'confirm' }> {
+): Promise<{ ok: true } | { ok: false; error: 'confirm' }> {
   const { uid } = await requireUser();
   const r = await deleteAccountFor(
     { db: getDb(), keyring: getKeyring(), fetchFn: fetch },
@@ -33,5 +32,6 @@ export async function deleteAccount(
   );
   if (!r.ok) return r;
   (await cookies()).delete(SESSION_COOKIE);
-  redirect('/?deleted=1');
+  // No redirect(): it rejects the client's promise, which flashed the error text first.
+  return { ok: true };
 }

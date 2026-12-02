@@ -13,8 +13,10 @@ export default function LlmKeysHelp() {
         <li>
           Open{' '}
           <a
-            className="text-primary underline"
+            className="link"
             href="https://console.groq.com/keys"
+            target="_blank"
+            rel="noopener noreferrer"
           >
             console.groq.com/keys
           </a>{' '}
@@ -28,8 +30,10 @@ export default function LlmKeysHelp() {
         <li>
           Open{' '}
           <a
-            className="text-primary underline"
+            className="link"
             href="https://aistudio.google.com/apikey"
+            target="_blank"
+            rel="noopener noreferrer"
           >
             aistudio.google.com/apikey
           </a>{' '}
@@ -42,10 +46,7 @@ export default function LlmKeysHelp() {
         Your key is encrypted and only used to score jobs for you. Nobody can
         see it — not even the admin.
       </p>
-      <a
-        href="/onboarding/key"
-        className="text-primary mt-6 inline-block underline"
-      >
+      <a href="/onboarding/key" className="link mt-6 inline-block">
         Back to adding your key
       </a>
     </main>

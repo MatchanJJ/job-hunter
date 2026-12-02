@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { Cross } from '@/components/icons';
 import { saveProfile } from './actions';
 
 type Values = {
@@ -58,16 +59,16 @@ function Chips({
         {value.map((k) => (
           <li
             key={k}
-            className="border-line bg-surface flex items-center gap-1 rounded-full border py-1 pr-1 pl-3 text-sm"
+            className="bg-primary/10 flex items-center gap-1 rounded-full py-1 pr-1 pl-3 text-sm font-medium"
           >
             {k}
             <button
               type="button"
               aria-label={`Remove ${k}`}
               onClick={() => onChange(value.filter((x) => x !== k))}
-              className="h-6 w-6 rounded-full"
+              className="text-muted hover:bg-primary/15 hover:text-ink grid size-6 place-items-center rounded-full transition-colors"
             >
-              ×
+              <Cross />
             </button>
           </li>
         ))}
@@ -85,11 +86,12 @@ function Chips({
         }}
         onBlur={add}
         disabled={value.length >= max}
-        aria-describedby={`${id}-hint ${id}-err`}
+        aria-describedby={hint ? `${id}-hint ${id}-err` : `${id}-err`}
+        aria-invalid={errs?.length ? true : undefined}
         placeholder={
           value.length >= max ? `Maximum ${max}` : 'Type, then press Enter'
         }
-        className="border-line bg-surface h-12 rounded-[10px] border px-3"
+        className="field"
       />
       <Errs id={`${id}-err`} errs={errs} />
     </div>
@@ -143,7 +145,8 @@ export function ProfileForm({
         onChange={(e) => set('profileText', e.target.value)}
         rows={10}
         aria-describedby="profile-text-err"
-        className="border-line bg-surface mt-2 w-full rounded-[10px] border p-3"
+        aria-invalid={errors.profileText?.length ? true : undefined}
+        className="field mt-2 leading-relaxed"
       />
       <Errs id="profile-text-err" errs={errors.profileText} />
 
@@ -167,7 +170,10 @@ export function ProfileForm({
 
       <div className="mt-6 flex flex-col gap-2">
         <label htmlFor="min-score" className="font-medium">
-          Minimum score: <output htmlFor="min-score">{v.minScore}</output>
+          Minimum score:{' '}
+          <output htmlFor="min-score" className="text-primary tabular-nums">
+            {v.minScore}
+          </output>
         </label>
         <input
           id="min-score"
@@ -178,6 +184,7 @@ export function ProfileForm({
           value={v.minScore}
           onChange={(e) => set('minScore', Number(e.target.value))}
           aria-describedby="min-score-hint min-score-err"
+          className="h-6 w-full cursor-pointer"
         />
         <p id="min-score-hint" className="text-muted text-sm">
           75 = only strong matches get an instant alert. Everything still shows
@@ -192,7 +199,7 @@ export function ProfileForm({
       <button
         type="submit"
         disabled={pending}
-        className="bg-primary text-surface mt-4 h-12 w-full rounded-[10px] font-medium disabled:opacity-60"
+        className="btn-primary mt-4 w-full"
       >
         {pending ? 'Saving…' : submitLabel}
       </button>

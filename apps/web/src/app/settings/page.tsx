@@ -2,6 +2,7 @@ import { PROFILE_TEMPLATE } from '@jh/core';
 import { getActiveRole, getSettingsView } from '@jh/db';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Alert, Check } from '@/components/icons';
 import { getDb } from '@/lib/db';
 import { guardStep } from '@/lib/step';
 import { ProfileForm } from '../onboarding/profile/ProfileForm';
@@ -28,16 +29,18 @@ function Card({
   return (
     <section
       aria-labelledby={id}
-      className="border-line bg-surface mt-4 rounded-xl border p-4 shadow-sm"
+      className="bg-surface mt-4 rounded-xl p-4 shadow-[0_1px_2px_rgb(15_23_42/0.06),0_4px_14px_rgb(15_23_42/0.06)] dark:shadow-none dark:ring-1 dark:ring-[var(--line)]"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id={id} className="text-xl font-semibold">
+        <h2 id={id} className="text-lg font-semibold">
           {title}
         </h2>
         {pill && (
           <span
-            className={`rounded-full px-3 py-1 text-sm font-medium ${PILL[pill][1]}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${PILL[pill][1]}`}
           >
+            {pill === 'working' && <Check />}
+            {pill === 'attention' && <Alert />}
             {PILL[pill][0]}
           </span>
         )}
@@ -53,8 +56,7 @@ function frequencyText(f: 'daily' | number): string {
   return `Searched every ${f} days`;
 }
 
-const secondary =
-  'border-line inline-flex h-10 items-center rounded-[10px] border px-3 text-sm font-medium';
+const secondary = 'btn-secondary';
 
 export default async function Settings() {
   const { uid } = await guardStep('settings');
@@ -67,10 +69,13 @@ export default async function Settings() {
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">
       <h1 className="text-2xl font-semibold">Settings</h1>
+      <p className="text-muted mt-1">
+        Matches arrive after the 8 AM run. Your digest comes at 8 PM.
+      </p>
 
       <Card title="Profile & filters" pill={v.profile ? 'working' : 'unset'}>
         {v.keywords.length > 0 && (
-          <ul className="mt-3 flex flex-col gap-1 text-sm">
+          <ul className="bg-subtle mt-3 flex flex-col gap-1 rounded-[10px] p-3 text-sm">
             {v.keywords.map((k) => (
               <li key={k.keyword} className="flex justify-between gap-2">
                 <span className="font-medium">{k.keyword}</span>

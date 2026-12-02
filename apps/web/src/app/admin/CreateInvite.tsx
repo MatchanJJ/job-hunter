@@ -18,7 +18,7 @@ export function CreateInvite({ appUrl }: { appUrl: string }) {
           id="expiry"
           value={days}
           onChange={(e) => setDays(e.target.value)}
-          className="border-line h-10 rounded-[10px] border px-2 text-sm"
+          className="btn-secondary px-2"
         >
           <option value="1">in 1 day</option>
           <option value="7">in 7 days</option>
@@ -38,7 +38,7 @@ export function CreateInvite({ appUrl }: { appUrl: string }) {
               }
             })
           }
-          className="border-line h-10 rounded-[10px] border px-3 text-sm font-medium disabled:opacity-60"
+          className="btn-primary h-10 text-sm"
         >
           Create code
         </button>
@@ -57,7 +57,7 @@ export function CreateInvite({ appUrl }: { appUrl: string }) {
             aria-label="Invite link"
             value={`${appUrl}/?invite=${code}`}
             onFocus={(e) => e.currentTarget.select()}
-            className="border-line mt-1 w-full rounded-[10px] border px-2 py-2 font-mono text-xs"
+            className="field mt-2 font-mono text-xs"
           />
         </p>
       )}

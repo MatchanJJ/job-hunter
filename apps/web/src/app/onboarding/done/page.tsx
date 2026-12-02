@@ -8,25 +8,32 @@ export default async function Done() {
   const conn = await getGoogleConnection(getDb(), uid);
   return (
     <main className="mx-auto max-w-[480px] px-4 py-8">
-      <h1 className="text-2xl font-semibold">You&apos;re set 🎉</h1>
+      <h1 className="text-3xl font-semibold">You&apos;re set 🎉</h1>
       <p className="text-muted mt-2">
         Your first matches arrive after tomorrow&apos;s 8 AM run. Your digest
         comes at 8 PM.
       </p>
-      <p className="mt-6 flex gap-4">
-        <Link href="/settings" className="text-primary underline">
-          Settings
-        </Link>
+      <p className="mt-8 flex flex-col gap-3">
         {conn?.sheetUrl && (
           <a
             href={conn.sheetUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary underline"
+            className="btn-primary w-full"
           >
             Open my sheet
           </a>
         )}
+        <Link
+          href="/settings"
+          className={
+            conn?.sheetUrl
+              ? 'btn-secondary h-12 w-full text-base'
+              : 'btn-primary w-full'
+          }
+        >
+          Settings
+        </Link>
       </p>
     </main>
   );

@@ -64,10 +64,11 @@ Each onboarding screen has a progress label ("Step 2 of 4"), a title, one short 
 - Below it: "+ Add a backup key (optional)" for the other provider.
 
 **Step 2 — Profile & filters**
-- Profile textarea, pre-filled with a template the user edits:
+- Profile textarea, empty for new users, with a guide line above it ("In 3–6 sentences: your course and year, skills, 1–3 projects, hours (PH time), the roles you want, your minimum pay, and what you don't want.") and a filled-in example as its placeholder. While it's empty, a [Start from the template] button inserts this template:
   > I'm a [course/year] at [school]. Skills: [your stack]. Projects: [1–3 projects]. Available [X] hours/week, [days/times, PH time]. Looking for: [remote part-time / internship / junior] roles in [areas]. Minimum pay: [amount]. Not interested in: [e.g. cold calling, data entry].
-- Keywords as chips (1–5), with the hint "Your first 2 keywords are always searched."
-- "Hide jobs with these words in the title" as chips (0–20).
+- Keywords as chips (1–5), with the hint "Your first 2 keywords are always searched.", the placeholder "e.g. react, then press Enter", and tappable examples (react, web developer, python, wordpress, flutter, data analyst).
+- "Hide jobs with these words in the title" as chips (0–20), with the placeholder "e.g. cold call, then press Enter" and tappable examples (cold call, sales agent, telemarket, appointment setter, data entry, customer service).
+- A tapped example is added like a typed one and leaves the examples; the examples hide at the limit.
 - Min score slider, 50–95, default 75, with the helper "75 = only strong matches get an instant alert. Everything still shows in your 8 PM digest."
 - Button: [Save & continue].
 

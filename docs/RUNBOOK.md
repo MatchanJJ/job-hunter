@@ -59,44 +59,33 @@ This covers inviting people, running the pilot, moving off n8n, and rolling back
 
 ## 3. Cutover from n8n (with your go-ahead)
 
-Do this right after a successful 08:00 run, so the next day's alerts start clean. Imported jobs that were scored in the last 10 days and never alerted can still get one alert at the next 08:00 run.
+**n8n runs more than Job Hunter** (for example the USDC Watcher, Mirai LinkedIn sync and the Split Bill tools). Only the six Job Hunter workflows are switched off. **Never stop or remove the n8n or ngrok containers**: that would stop the other workflows too.
 
-1. In n8n, **deactivate** WF0–WF5, so nothing changes in the old sheet while you export. Leave the container for a week as your rollback (§4).
-2. In your **old** n8n sheet: **File → Download → Comma-separated values**, with the `jobs` tab open. Save it as `jobs.csv` somewhere outside the repo, for example `$HOME\Documents\jobs.csv`.
-3. From a local checkout, in **PowerShell**, dry run first:
+1. In n8n, **deactivate** WF0–WF5 (Error Handler, Collector, Enrich & Score, Alerts, Telegram Bot, Reports). The old bot stops messaging you and the old sheet stops changing. Do it right after a good 08:00 run. _(Done on 2026-12-05.)_
+2. **Optional: import your n8n history.** Nothing needs it: the new system has scored the same jobs since the side-by-side run, and the old sheet stays in your Drive. It only adds your old decisions to the new sheet, `/stats` (applied, all time) and the scoring examples (your last 10 applied and skipped titles, which otherwise fill up from new button presses within a few days). To do it:
+   1. In your **old** n8n sheet, open the `jobs` tab, then **File → Download → Comma-separated values**. Save it outside the repo.
+   2. Copy the Neon **direct** URL (no `-pooler`) to the clipboard. The value in `/opt/job-hunter/.env` on the VM is the one that works. Then, in **PowerShell** in the project folder:
 
-   ```powershell
-   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
-   pnpm tsx scripts/import-n8n-history.ts --user <your-email> --csv "$HOME\Documents\jobs.csv" --dry-run
-   ```
+      ```powershell
+      $env:DATABASE_URL = (Get-Clipboard).Trim()
+      Set-Clipboard -Value ' '
+      "URL length: $($env:DATABASE_URL.Length)"
+      pnpm tsx scripts/import-n8n-history.ts --user <your-email> --csv "<path to the csv>" --dry-run
+      ```
 
-   It prints counts only, never job contents. If a column it needs is missing from the CSV, it stops and names the missing headers: tell Claude. Two checks:
-   - jobs inserted + jobs already there + skipped = the number of data rows in the CSV (fewer if the same job appears twice);
-   - rows written + rows kept + job-only rows = the rows that weren't skipped. Job-only rows are the old `new`/`enriched` ones, which never got a score.
+      Reading the clipboard works where a hidden `Read-Host` prompt won't accept a paste (VS Code's terminal). The length line checks the paste without showing the URL.
 
-   A large "skipped" count means dates or job IDs didn't read correctly: stop and tell Claude.
+   3. The dry run prints counts only, never job contents. jobs inserted + jobs already there + skipped should equal the CSV's data rows (fewer if a job appears twice); rows written + rows kept + job-only rows should equal the rows that weren't skipped. A missing column stops it with the column names; a large "skipped" count means dates or IDs didn't read. In either case, stop and tell Claude.
+   4. Run it for real (same command without `--dry-run`), then `Remove-Item Env:DATABASE_URL`. Jobs the new crawler already has stay as they are; a decision beats no decision and the later decision wins; rows already in your new sheet are updated in place. The new sheet fills at about 500 rows every 5 minutes.
 
-4. Run it for real (same command without `--dry-run`), then `Remove-Item Env:DATABASE_URL`.
-   - Jobs the new crawler already has are left as they are.
-   - Where both systems have your decision on a job, the decided status wins over an undecided one, and between two decisions the later one wins. Rows already in your new sheet are updated in place, not added twice.
-5. Your new sheet fills with the imported history at about 500 rows every 5 minutes.
-6. After the rollback week, back up the workflows (in n8n, open each workflow → **⋯ → Download**), then on the VM:
-
-   ```bash
-   cd /opt/job-hunter
-   docker stop job-hunter-n8n-1 job-hunter-ngrok-1
-   docker rm job-hunter-n8n-1 job-hunter-ngrok-1
-   docker compose up -d --remove-orphans
-   ```
-
-   The last line also clears the "orphan containers" warning. n8n's data volume stays on the disk until you delete it (`docker volume ls`).
-7. Watch the worker for 24 hours: `docker stats --no-stream job-hunter-worker-1` a few times a day. Memory should stay under its 384 MiB limit and not keep climbing.
+3. **After a week without problems**, in n8n, open each of the six Job Hunter workflows, download a backup (**⋯ → Download**) if you want one, then archive them. Leave n8n, ngrok and every other workflow running. Optionally delete the old n8n Telegram bot in @BotFather (`/deletebot`).
+4. Glance at the worker now and then: `docker stats --no-stream job-hunter-worker-1`. Memory should stay under its 384 MiB limit and not keep climbing.
 
 ## 4. Rollback
 
 - **Worker bug after a deploy:** roll back the image (`deploy/README.md` §8).
 - **Web bug after a deploy:** in Vercel, **Deployments**, open the previous production deployment and choose **⋯ → Promote to Production**.
-- **Back to n8n during the cutover week:** reactivate WF0–WF5 in n8n. Then stop the new pipeline from messaging you twice: in Telegram send `/pause` to the new bot, which stops its alerts, digest and weekly report (scoring and the sheet sync continue). Switch back later with `/resume`. Buttons you press in the old bot during the rollback aren't copied to the new system; re-run the import (§3 steps 2–4) when you come back.
+- **Back to n8n during the cutover week:** reactivate WF0–WF5 in n8n. Then stop the new pipeline from messaging you twice: in Telegram send `/pause` to the new bot, which stops its alerts, digest and weekly report (scoring and the sheet sync continue). Switch back later with `/resume`. Buttons you press in the old bot during the rollback aren't copied to the new system; to bring them over, run the optional import in §3 step 2 when you come back.
 
 ## 5. Invite everyone else
 

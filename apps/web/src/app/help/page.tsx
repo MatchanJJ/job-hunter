@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 const SECTIONS = [
   ['before', 'Before you start'],
   ['google', '1. Sign in with Google'],
-  ['ai-key', '2. Get a free AI key'],
+  ['ai-key', '2. Get your two free AI keys'],
   ['profile', '3. Profile and filters'],
   ['sheet', '4. Your tracker sheet'],
   ['telegram', '5. Connect Telegram'],
@@ -106,8 +106,8 @@ export default function SetupGuide() {
             </li>
             <li>Telegram on your phone, where your matches arrive.</li>
             <li>
-              A free AI key from Groq or Gemini. Step 2 shows you how to get
-              one.
+              Two free AI keys, one from Groq and one from Gemini. Step 2 shows
+              you how to get them.
             </li>
           </ul>
         </Section>
@@ -142,11 +142,12 @@ export default function SetupGuide() {
 
         <Section id="ai-key">
           <p>
-            Job Hunter uses your own AI key to score jobs for you, so it&apos;s
-            free and nobody else&apos;s usage affects yours. Groq is the
-            easiest.
+            Job Hunter uses your own AI keys to score jobs for you, so it&apos;s
+            free and nobody else&apos;s usage affects yours. You need both: a
+            Groq key (the main one) and a Gemini key (the backup, used when the
+            main one hits its daily limit).
           </p>
-          <h3 className="mt-2 font-semibold">Groq (recommended)</h3>
+          <h3 className="mt-2 font-semibold">1. Groq</h3>
           <Steps>
             <li>
               Open{' '}
@@ -164,11 +165,11 @@ export default function SetupGuide() {
               just make a new one.
             </li>
             <li>
-              In Job Hunter, keep Groq selected, paste the key and tap Test
-              &amp; save.
+              In Job Hunter, paste it into the Groq key box and tap Test &amp;
+              save.
             </li>
           </Steps>
-          <h3 className="mt-2 font-semibold">Gemini</h3>
+          <h3 className="mt-2 font-semibold">2. Gemini</h3>
           <Steps>
             <li>
               Open{' '}
@@ -182,14 +183,13 @@ export default function SetupGuide() {
             </li>
             <li>Copy the key.</li>
             <li>
-              In Job Hunter, choose Gemini, paste the key and tap Test &amp;
-              save.
+              In Job Hunter, paste it into the Gemini key box and tap Test &amp;
+              save. Continue unlocks once both keys are saved.
             </li>
           </Steps>
           <p>
             Testing your key is free: it only checks that the key works and uses
-            no AI tokens. You can add the other provider as a backup: if one key
-            hits its limit, Job Hunter uses the other.
+            no AI tokens.
           </p>
           <Tip>
             &ldquo;That key didn&apos;t work&rdquo; usually means part of the

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Check } from '@/components/icons';
+import type { KeySlot } from '@/lib/keySlots';
 import { saveLlmKey } from './actions';
 
 type Provider = 'groq' | 'gemini';
@@ -108,99 +109,69 @@ function Saved({
   );
 }
 
-export function KeyForm() {
+/** Both keys are required (Groq and Gemini); Continue unlocks once both are saved and tested. */
+export function KeyForm({ slots }: { slots: KeySlot[] }) {
   const router = useRouter();
-  const [provider, setProvider] = useState<Provider>('groq');
-  const [primary, setPrimary] = useState<SavedKey | null>(null);
-  const [backup, setBackup] = useState(false);
-  const [backupSaved, setBackupSaved] = useState<SavedKey | null>(null);
-  const other: Provider = provider === 'groq' ? 'gemini' : 'groq';
+  const [saved, setSaved] = useState<Record<Provider, SavedKey | null>>({
+    groq: null,
+    gemini: null,
+  });
+  const done = (p: Provider) =>
+    !!saved[p] || !!slots.find((s) => s.provider === p)?.last4;
+  const ready = done('groq') && done('gemini');
 
   return (
     <>
-      {!primary && (
-        <fieldset className="border-line mt-6 grid grid-cols-2 gap-1 rounded-[10px] border p-1">
-          <legend className="sr-only">AI provider</legend>
-          {(['groq', 'gemini'] as const).map((p) => (
-            <label
-              key={p}
-              className={`flex h-10 cursor-pointer items-center justify-center rounded-lg font-medium transition-colors has-[:focus-visible]:outline-2 ${
-                provider === p
-                  ? 'bg-ink text-surface'
-                  : 'text-muted hover:bg-subtle hover:text-ink'
-              }`}
-            >
-              <input
-                type="radio"
-                name="provider"
-                value={p}
-                checked={provider === p}
-                onChange={() => setProvider(p)}
-                className="sr-only"
-              />
-              {NAME[p]}
-              {p === 'groq' && (
-                <span
-                  className={`ml-2 rounded-full px-1.5 py-0.5 text-xs ${
-                    provider === p
-                      ? 'bg-surface/20'
-                      : 'bg-primary/12 text-primary'
-                  }`}
-                >
-                  easiest
+      <ol className="mt-6 flex flex-col gap-6">
+        {slots.map((s, i) => {
+          const fresh = saved[s.provider];
+          return (
+            <li key={s.provider} className="border-line rounded-xl border p-4">
+              <p className="flex items-center gap-2 font-semibold">
+                <span className="bg-ink text-surface grid size-6 place-items-center rounded-full text-xs">
+                  {i + 1}
                 </span>
+                {NAME[s.provider]} key
+                {s.provider === 'groq' && (
+                  <span className="bg-primary/12 text-primary rounded-full px-1.5 py-0.5 text-xs font-medium">
+                    easiest
+                  </span>
+                )}
+              </p>
+              {fresh ? (
+                <Saved {...fresh} />
+              ) : s.last4 ? (
+                <Saved last4={s.last4} rateLimited={false} />
+              ) : (
+                <KeyField
+                  provider={s.provider}
+                  priority={s.priority}
+                  onSaved={(r) => setSaved((p) => ({ ...p, [s.provider]: r }))}
+                />
               )}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {primary ? (
-        <Saved {...primary} />
-      ) : (
-        <KeyField
-          key={provider}
-          provider={provider}
-          priority={1}
-          onSaved={setPrimary}
-        />
-      )}
+            </li>
+          );
+        })}
+      </ol>
       <a href="/help#ai-key" className="link mt-4 inline-block">
-        How do I get a free key? (2 min)
+        How do I get free keys? (2 min each)
       </a>
-      {primary && (
-        <>
-          <div className="border-line mt-8 border-t pt-4">
-            {backupSaved ? (
-              <>
-                <p>Backup {NAME[other]} key:</p>
-                <Saved {...backupSaved} />
-              </>
-            ) : backup ? (
-              <KeyField
-                key={other}
-                provider={other}
-                priority={2}
-                onSaved={setBackupSaved}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setBackup(true)}
-                className="link"
-              >
-                + Add a backup key (optional)
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => router.push('/onboarding/profile')}
-            className="btn-primary mt-8 w-full"
-          >
-            Continue
-          </button>
-        </>
-      )}
+      <p aria-live="polite" className="text-muted mt-8 text-sm">
+        {ready
+          ? 'Both keys saved.'
+          : 'Add both keys to continue. If one hits its daily limit, the other takes over.'}
+      </p>
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => {
+          router.push('/onboarding/profile');
+          router.refresh();
+        }}
+        className="btn-primary mt-3 w-full"
+      >
+        Continue
+      </button>
     </>
   );
 }

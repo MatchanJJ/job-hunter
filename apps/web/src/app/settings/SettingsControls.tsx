@@ -4,45 +4,28 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { KeyField } from '../onboarding/key/KeyForm';
 import { createUserSheet } from '../onboarding/sheet/actions';
-import { deleteAccount, removeLlmKey } from './actions';
+import { deleteAccount } from './actions';
 
 type Provider = 'groq' | 'gemini';
 const NAME: Record<Provider, string> = { groq: 'Groq', gemini: 'Gemini' };
 const secondary = 'btn-secondary';
 
-/** One AI key row: saved key with Replace/Remove, or an empty slot with Add. */
+/** One AI key row. Both keys are required, so a key can be replaced but not removed. */
 export function KeyRow({
   label,
   provider,
   priority,
   last4,
   attention,
-  onlyKey,
 }: {
   label: string;
   provider: Provider;
   priority: 1 | 2;
   last4: string | null;
   attention: boolean;
-  onlyKey: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [error, setError] = useState('');
-  const [pending, start] = useTransition();
-
-  function remove() {
-    setError('');
-    start(async () => {
-      try {
-        const r = await removeLlmKey(priority);
-        if (!r.ok) setError("You need at least one key, so this one can't go.");
-        router.refresh();
-      } catch {
-        setError("Couldn't remove that key. Try again.");
-      }
-    });
-  }
 
   return (
     <li className="py-4">
@@ -71,27 +54,7 @@ export function KeyRow({
         >
           {last4 ? 'Replace' : 'Add'}
         </button>
-        {last4 && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending || onlyKey}
-            title={onlyKey ? 'Add another key before removing this one.' : ''}
-            aria-describedby={onlyKey ? `only-key-${priority}` : undefined}
-            className={secondary}
-          >
-            Remove
-          </button>
-        )}
       </div>
-      {onlyKey && (
-        <span id={`only-key-${priority}`} className="sr-only">
-          Add another key before removing this one.
-        </span>
-      )}
-      <p role="alert" aria-live="polite" className="text-danger text-sm">
-        {error}
-      </p>
       {editing && (
         <KeyField
           provider={provider}

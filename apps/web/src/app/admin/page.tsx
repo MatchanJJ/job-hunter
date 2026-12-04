@@ -56,6 +56,21 @@ function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
+/** The first onboarding step this user hasn't done, in wizard order. */
+function nextStep(u: {
+  keyOk: boolean;
+  keysWorking: number;
+  profileOk: boolean;
+  googleStatus: string | null;
+  telegramStatus: string | null;
+}): string {
+  if (u.keysWorking < 2) return 'AI keys';
+  if (!u.profileOk) return 'Profile & filters';
+  if (!u.googleStatus) return 'Google sheet';
+  if (!u.telegramStatus) return 'Telegram';
+  return 'finishing up';
+}
+
 const surface =
   'bg-surface rounded-xl shadow-[0_1px_2px_rgb(15_23_42/0.06),0_4px_14px_rgb(15_23_42/0.05)] dark:shadow-none dark:ring-1 dark:ring-[var(--line)]';
 
@@ -125,13 +140,22 @@ export default async function Admin({
   const now = new Date();
   const { show } = await searchParams;
 
+  // Setup needs both keys, so a finished user with fewer than 2 working has a broken key.
+  // Before setup is finished, missing keys are just unfinished setup, not a problem.
   const needs = (u: (typeof o.users)[number]) =>
-    !u.keyOk ||
+    (!!u.onboardedAt && u.keysWorking < 2) ||
     (u.telegramStatus !== null && u.telegramStatus !== 'active') ||
     (u.googleStatus !== null && u.googleStatus !== 'ok');
   const attention = o.users.filter(needs);
   const onboarded = o.users.filter((u) => u.onboardedAt).length;
-  const users = show === 'attention' ? attention : o.users;
+  const unfinished = o.users.filter((u) => !u.onboardedAt);
+  const filter = show === 'attention' || show === 'unfinished' ? show : 'all';
+  const users =
+    filter === 'attention'
+      ? attention
+      : filter === 'unfinished'
+        ? unfinished
+        : o.users;
 
   const inviteState = (i: (typeof o.invites)[number]) =>
     i.usedAt ? 'used' : i.expiresAt && i.expiresAt <= now ? 'expired' : 'open';
@@ -192,13 +216,13 @@ export default async function Admin({
             {[
               ['all', 'All', o.users.length],
               ['attention', 'Need attention', attention.length],
+              ['unfinished', 'Setup unfinished', unfinished.length],
             ].map(([key, label, n]) => {
-              const current =
-                (show === 'attention' ? 'attention' : 'all') === key;
+              const current = filter === key;
               return (
                 <Link
                   key={key}
-                  href={key === 'all' ? '/admin' : '/admin?show=attention'}
+                  href={key === 'all' ? '/admin' : `/admin?show=${key}`}
                   aria-current={current ? 'page' : undefined}
                   className={`rounded-lg px-3 py-1.5 transition-colors ${
                     current
@@ -215,9 +239,11 @@ export default async function Admin({
       >
         {users.length === 0 ? (
           <p className="text-muted px-4 py-6 text-sm">
-            {show === 'attention'
+            {filter === 'attention'
               ? 'Nobody needs attention right now.'
-              : 'No users yet. Create an invite below.'}
+              : filter === 'unfinished'
+                ? 'Everyone has finished setup.'
+                : 'No users yet. Create an invite below.'}
           </p>
         ) : (
           <table className={table}>
@@ -243,21 +269,18 @@ export default async function Admin({
                   </td>
                   <td data-label="Setup" className={td}>
                     <span className="flex flex-wrap gap-1.5">
-                      <Badge tone={u.keyOk ? 'ok' : 'bad'}>AI key</Badge>
                       <Badge
                         tone={
-                          u.telegramStatus === 'active'
+                          u.keysWorking >= 2
                             ? 'ok'
-                            : u.telegramStatus
+                            : u.onboardedAt
                               ? 'bad'
                               : 'none'
                         }
                       >
-                        Telegram
-                        {u.telegramStatus && u.telegramStatus !== 'active'
-                          ? ` ${u.telegramStatus}`
-                          : ''}
+                        AI keys {Math.min(u.keysWorking, 2)}/2
                       </Badge>
+                      <Badge tone={u.profileOk ? 'ok' : 'none'}>Profile</Badge>
                       <Badge
                         tone={
                           u.googleStatus === 'ok'
@@ -272,10 +295,24 @@ export default async function Admin({
                           ? ` ${u.googleStatus}`
                           : ''}
                       </Badge>
+                      <Badge
+                        tone={
+                          u.telegramStatus === 'active'
+                            ? 'ok'
+                            : u.telegramStatus
+                              ? 'bad'
+                              : 'none'
+                        }
+                      >
+                        Telegram
+                        {u.telegramStatus && u.telegramStatus !== 'active'
+                          ? ` ${u.telegramStatus}`
+                          : ''}
+                      </Badge>
                     </span>
                     {!u.onboardedAt && (
                       <span className="text-muted mt-1 block text-xs">
-                        Setup not finished
+                        Setup not finished · next: {nextStep(u)}
                       </span>
                     )}
                   </td>

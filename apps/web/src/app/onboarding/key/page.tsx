@@ -1,16 +1,25 @@
+import { getSettingsView } from '@jh/db';
 import { OnboardingShell } from '@/components/OnboardingShell';
+import { getDb } from '@/lib/db';
+import { keySlots } from '@/lib/keySlots';
 import { guardStep } from '@/lib/step';
 import { KeyForm } from './KeyForm';
 
 export default async function KeyStep() {
-  await guardStep('key');
+  const { uid } = await guardStep('key');
+  const { keys } = await getSettingsView(getDb(), uid);
   return (
     <OnboardingShell
       step={1}
-      title="Add your free AI key"
-      intro={<>Job Hunter uses it to score each job against your profile.</>}
+      title="Add your two free AI keys"
+      intro={
+        <>
+          Job Hunter uses them to score each job against your profile. Both are
+          free and both are required.
+        </>
+      }
     >
-      <KeyForm />
+      <KeyForm slots={keySlots(keys)} />
     </OnboardingShell>
   );
 }

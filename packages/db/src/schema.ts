@@ -287,4 +287,6 @@ export const adminUserStatus = pgView('admin_user_status', {
   telegramStatus: tgStatus('telegram_status'),
   googleStatus: googleStatus('google_status'),
   lastScoredAt: tstz('last_scored_at'),
+  profileOk: boolean('profile_ok').notNull(),
+  keysWorking: integer('keys_working').notNull(),
 }).existing();

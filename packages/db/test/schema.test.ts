@@ -99,6 +99,7 @@ describe('schema', () => {
       'telegram_status',
       'google_status',
       'last_scored_at',
+      'profile_ok',
     ]);
   });
 });

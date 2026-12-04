@@ -1,23 +1,6 @@
 import { decryptSecret } from '@jh/core';
-import {
-  deleteUserAccount,
-  getGoogleConnection,
-  removeLlmKey,
-  type Db,
-} from '@jh/db';
+import { deleteUserAccount, getGoogleConnection, type Db } from '@jh/db';
 import { z } from 'zod';
-
-const Priority = z.union([z.literal(1), z.literal(2)]);
-
-export async function removeLlmKeyFor(
-  db: Db,
-  userId: string,
-  raw: unknown,
-): Promise<{ ok: true } | { ok: false; error: 'only_key' | 'invalid' }> {
-  const p = Priority.safeParse(raw);
-  if (!p.success) return { ok: false, error: 'invalid' };
-  return removeLlmKey(db, userId, p.data);
-}
 
 export type DeleteDeps = {
   db: Db;

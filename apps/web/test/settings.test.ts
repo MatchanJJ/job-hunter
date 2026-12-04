@@ -14,7 +14,7 @@ import {
 import { freshDb } from '@jh/db/test';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { deleteAccountFor, removeLlmKeyFor } from '../src/lib/settings';
+import { deleteAccountFor } from '../src/lib/settings';
 
 const keyring = new Map([[1, randomBytes(32)]]);
 const GROQ = 'gsk_test_PLAINGROQ1234';
@@ -63,13 +63,6 @@ async function setup(keys: ('groq' | 'gemini')[] = ['groq']) {
   return { db, userId };
 }
 
-const keysOf = async (db: Awaited<ReturnType<typeof freshDb>>) =>
-  (
-    await db
-      .select({ provider: llmKeys.provider, priority: llmKeys.priority })
-      .from(llmKeys)
-  ).sort((a, b) => a.priority - b.priority);
-
 function fakeFetch(res: () => Promise<Response>) {
   const calls: { url: string; body: string; signal?: AbortSignal | null }[] =
     [];
@@ -94,38 +87,6 @@ function walk(v: unknown, out: string[] = []): string[] {
     }
   return out;
 }
-
-describe('removeLlmKeyFor', () => {
-  it('cannot remove only key', async () => {
-    const { db, userId } = await setup(['groq']);
-    expect(await removeLlmKeyFor(db, userId, 1)).toEqual({
-      ok: false,
-      error: 'only_key',
-    });
-    expect(await keysOf(db)).toEqual([{ provider: 'groq', priority: 1 }]);
-  });
-
-  it('removing priority 1 promotes the backup', async () => {
-    const { db, userId } = await setup(['groq', 'gemini']);
-    expect(await removeLlmKeyFor(db, userId, 1)).toEqual({ ok: true });
-    expect(await keysOf(db)).toEqual([{ provider: 'gemini', priority: 1 }]);
-  });
-
-  it('removing the backup keeps priority 1', async () => {
-    const { db, userId } = await setup(['groq', 'gemini']);
-    expect(await removeLlmKeyFor(db, userId, 2)).toEqual({ ok: true });
-    expect(await keysOf(db)).toEqual([{ provider: 'groq', priority: 1 }]);
-  });
-
-  it('rejects a bad priority', async () => {
-    const { db, userId } = await setup(['groq', 'gemini']);
-    expect(await removeLlmKeyFor(db, userId, 3)).toEqual({
-      ok: false,
-      error: 'invalid',
-    });
-    expect(await keysOf(db)).toHaveLength(2);
-  });
-});
 
 describe('getSettingsView', () => {
   it('settings view never includes key_enc or refresh token', async () => {

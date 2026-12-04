@@ -6,14 +6,7 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { getDb, getKeyring } from '@/lib/db';
 import { SESSION_COOKIE, requireUser } from '@/lib/session';
-import { deleteAccountFor, removeLlmKeyFor } from '@/lib/settings';
-
-export async function removeLlmKey(priority: unknown) {
-  const { uid } = await requireUser();
-  const r = await removeLlmKeyFor(getDb(), uid, priority);
-  revalidatePath('/settings');
-  return r;
-}
+import { deleteAccountFor } from '@/lib/settings';
 
 export async function setPaused(paused: unknown): Promise<void> {
   const { uid } = await requireUser();

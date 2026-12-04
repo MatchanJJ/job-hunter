@@ -59,11 +59,12 @@ function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
 /** The first onboarding step this user hasn't done, in wizard order. */
 function nextStep(u: {
   keyOk: boolean;
+  keysWorking: number;
   profileOk: boolean;
   googleStatus: string | null;
   telegramStatus: string | null;
 }): string {
-  if (!u.keyOk) return 'AI key';
+  if (u.keysWorking < 2) return 'AI keys';
   if (!u.profileOk) return 'Profile & filters';
   if (!u.googleStatus) return 'Google sheet';
   if (!u.telegramStatus) return 'Telegram';
@@ -139,8 +140,10 @@ export default async function Admin({
   const now = new Date();
   const { show } = await searchParams;
 
+  // Setup needs both keys, so a finished user with fewer than 2 working has a broken key.
+  // Before setup is finished, missing keys are just unfinished setup, not a problem.
   const needs = (u: (typeof o.users)[number]) =>
-    !u.keyOk ||
+    (!!u.onboardedAt && u.keysWorking < 2) ||
     (u.telegramStatus !== null && u.telegramStatus !== 'active') ||
     (u.googleStatus !== null && u.googleStatus !== 'ok');
   const attention = o.users.filter(needs);
@@ -266,7 +269,17 @@ export default async function Admin({
                   </td>
                   <td data-label="Setup" className={td}>
                     <span className="flex flex-wrap gap-1.5">
-                      <Badge tone={u.keyOk ? 'ok' : 'bad'}>AI key</Badge>
+                      <Badge
+                        tone={
+                          u.keysWorking >= 2
+                            ? 'ok'
+                            : u.onboardedAt
+                              ? 'bad'
+                              : 'none'
+                        }
+                      >
+                        AI keys {Math.min(u.keysWorking, 2)}/2
+                      </Badge>
                       <Badge tone={u.profileOk ? 'ok' : 'none'}>Profile</Badge>
                       <Badge
                         tone={

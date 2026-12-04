@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { adminOverview, finishRun, profiles, startRun, users } from '@jh/db';
+import {
+  adminOverview,
+  finishRun,
+  llmKeys,
+  profiles,
+  startRun,
+  users,
+} from '@jh/db';
 import { freshDb } from '@jh/db/test';
 import { describe, expect, it } from 'vitest';
 import { assertAdmin, createInviteFor } from '../src/lib/admin';
@@ -54,6 +61,7 @@ describe('admin', () => {
           'googleStatus',
           'lastScoredAt',
           'profileOk',
+          'keysWorking',
         ].sort(),
       );
   });
@@ -70,6 +78,33 @@ describe('admin', () => {
     expect(byId[member]!.profileOk).toBe(true);
     expect(o.users.filter((u) => u.id !== member)[0]!.profileOk).toBe(false);
     expect(JSON.stringify(o)).not.toContain('private profile');
+  });
+
+  it('counts only working keys, so a broken one shows', async () => {
+    const { db, member } = await setup();
+    const key = (
+      provider: 'groq' | 'gemini',
+      priority: 1 | 2,
+      status: 'ok' | 'invalid' | 'rate_limited',
+    ) => ({
+      userId: member,
+      provider,
+      priority,
+      keyEnc: 'x',
+      keyVersion: 1,
+      last4: 'abcd',
+      model: 'm',
+      status,
+    });
+    await db
+      .insert(llmKeys)
+      .values([key('groq', 1, 'ok'), key('gemini', 2, 'invalid')]);
+    const count = async () =>
+      (await adminOverview(db)).users.find((u) => u.id === member)!.keysWorking;
+    expect(await count()).toBe(1);
+    await db.update(llmKeys).set({ status: 'rate_limited' });
+    // Rate limits pass by themselves, so they still count as working.
+    expect(await count()).toBe(2);
   });
 
   it('overview reports invites and one entry per stage', async () => {

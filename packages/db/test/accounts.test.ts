@@ -29,6 +29,17 @@ describe('accounts', () => {
       last4: 'abcd',
       model: 'm',
     });
+    // Both keys are required: one key keeps the user on the key step.
+    expect(await getOnboardingStep(db, id)).toBe('key');
+    await db.insert(llmKeys).values({
+      userId: id,
+      provider: 'gemini',
+      priority: 2,
+      keyEnc: 'x',
+      keyVersion: 1,
+      last4: 'efgh',
+      model: 'm',
+    });
     expect(await getOnboardingStep(db, id)).toBe('profile');
     await db.insert(profiles).values({
       userId: id,

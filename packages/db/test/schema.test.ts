@@ -100,6 +100,7 @@ describe('schema', () => {
       'google_status',
       'last_scored_at',
       'profile_ok',
+      'keys_working',
     ]);
   });
 });

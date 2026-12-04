@@ -26,7 +26,8 @@ export async function getOnboardingStep(
 ): Promise<OnboardingStep> {
   const [r] = await db
     .select({
-      key: sql<boolean>`EXISTS (SELECT 1 FROM ${llmKeys} WHERE ${llmKeys.userId} = ${users.id})`,
+      // Both keys (Groq and Gemini) are required to finish this step.
+      key: sql<boolean>`(SELECT count(*) FROM ${llmKeys} WHERE ${llmKeys.userId} = ${users.id}) >= 2`,
       profile: present(profiles.userId),
       sheet: present(googleConnections.sheetId),
       telegram: present(telegramLinks.userId),

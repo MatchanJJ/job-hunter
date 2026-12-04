@@ -3,7 +3,7 @@ import {
   keywordFrequency,
   normalizeKeyword,
 } from '@jh/core';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import {
   googleConnections,
@@ -89,32 +89,6 @@ export async function getSettingsView(
     alertsPaused: profile?.alertsPaused ?? false,
     keywords,
   };
-}
-
-/** R73: the only key can't go; removing priority 1 promotes the backup. */
-export async function removeLlmKey(
-  db: Db,
-  userId: string,
-  priority: 1 | 2,
-): Promise<{ ok: true } | { ok: false; error: 'only_key' }> {
-  return db.transaction(async (tx) => {
-    const keys = await tx
-      .select({ priority: llmKeys.priority })
-      .from(llmKeys)
-      .where(eq(llmKeys.userId, userId))
-      .for('update');
-    if (!keys.some((k) => k.priority === priority)) return { ok: true };
-    if (keys.length < 2) return { ok: false, error: 'only_key' };
-    await tx
-      .delete(llmKeys)
-      .where(and(eq(llmKeys.userId, userId), eq(llmKeys.priority, priority)));
-    if (priority === 1)
-      await tx
-        .update(llmKeys)
-        .set({ priority: 1 })
-        .where(eq(llmKeys.userId, userId));
-    return { ok: true };
-  });
 }
 
 /** Reconnect: queue a full resync of the user's rows (TRD §7.6). */

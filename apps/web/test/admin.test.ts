@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { adminOverview, finishRun, startRun, users } from '@jh/db';
+import { adminOverview, finishRun, profiles, startRun, users } from '@jh/db';
 import { freshDb } from '@jh/db/test';
 import { describe, expect, it } from 'vitest';
 import { assertAdmin, createInviteFor } from '../src/lib/admin';
@@ -53,8 +53,23 @@ describe('admin', () => {
           'telegramStatus',
           'googleStatus',
           'lastScoredAt',
+          'profileOk',
         ].sort(),
       );
+  });
+
+  it('overview says whether each user has set up a profile, never what it says', async () => {
+    const { db, member } = await setup();
+    await db.insert(profiles).values({
+      userId: member,
+      profileText: 'A private profile text nobody else sees.',
+      keywords: ['react'],
+    });
+    const o = await adminOverview(db);
+    const byId = Object.fromEntries(o.users.map((u) => [u.id, u]));
+    expect(byId[member]!.profileOk).toBe(true);
+    expect(o.users.filter((u) => u.id !== member)[0]!.profileOk).toBe(false);
+    expect(JSON.stringify(o)).not.toContain('private profile');
   });
 
   it('overview reports invites and one entry per stage', async () => {

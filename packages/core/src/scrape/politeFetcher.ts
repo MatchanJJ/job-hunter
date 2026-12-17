@@ -17,8 +17,11 @@ export interface PoliteFetcherOptions {
   timeoutMs: number;
   /** total attempts */
   retries: number;
+  /** first retry wait; doubles on each further retry */
   backoffMs: number;
   userAgent: string;
+  /** called before each retry wait, e.g. to log the 429/5xx */
+  onRetry?: (err: FetchError, attempt: number, waitMs: number) => void;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -68,7 +71,9 @@ export function createPoliteFetcher(opts: PoliteFetcherOptions): {
         const retryable =
           err.status === undefined || err.status >= 500 || err.status === 429;
         if (!retryable || n >= opts.retries) throw err;
-        await sleep(opts.backoffMs);
+        const wait = opts.backoffMs * 2 ** (n - 1);
+        opts.onRetry?.(err, n, wait);
+        await sleep(wait);
       }
     }
   }

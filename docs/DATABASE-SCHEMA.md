@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | v1.0 · 2026-11-29 |
-| Engine | Neon Postgres 16+ |
+| Engine | Supabase Postgres 17 (free tier). Plain Postgres only, so any Postgres 16+ works; CI tests on 16 |
 | Source of truth in code | `packages/db/src/schema.ts` (Drizzle). The DDL below is the reference it must produce |
 | Conventions | `snake_case`; `timestamptz` everywhere (stored UTC, shown Asia/Manila); UUID PKs via `gen_random_uuid()` except natural keys; every per-user table has `user_id … ON DELETE CASCADE` |
 
@@ -240,9 +240,12 @@ The admin page reads only this view, `invite_codes` (joined to `users.name`) and
 | `jobs.page_text` | Set to NULL 30 days after `found_at` (housekeeping) |
 | `link_tokens` | Deleted 1 day after `expires_at` or `used_at` |
 | `runs` | Deleted after 90 days |
+| `jobs` | Deleted `RETENTION_DAYS` (default 90) after `found_at`, unless a user marked it `applied` or `saved`. Its `user_jobs` rows go by cascade (housekeeping) |
 | User rows | Deleted on account deletion (cascade) |
 
-Estimated size: about 150 new jobs/day × about 7.5 KB ≈ 1.1 MB/day. With `page_text` nulled at 30 days, `jobs` stays under about 50 MB. `user_jobs` for 30 users is about 30 × 40 rows/day × 0.5 KB ≈ 0.6 MB/day. That's well inside Neon's free storage.
+Estimated size: about 150 new jobs/day × about 7.5 KB ≈ 1.1 MB/day while `page_text` is kept, about 0.5 MB/day after it is nulled at 30 days. `user_jobs` for 20 users is about 20 × 40 rows/day × 0.5 KB ≈ 0.4 MB/day. With 90-day retention the database levels off at about 130 MB including indexes; without it, it would reach Supabase free's 500 MB cap in about a year.
+
+Backups: Supabase free has none built in. `db-backup.yml` dumps nightly (encrypted, kept 7 days) and `scripts/backup-now.sh` makes a manual dump before risky changes.
 
 ## 7. Migrations
 

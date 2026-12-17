@@ -7,6 +7,7 @@ function setup(
 ) {
   let t = 1000;
   const waits: number[] = [];
+  const retries: Array<[number | undefined, number, number]> = [];
   const calls: Array<{ at: number; headers: Headers }> = [];
   let i = 0;
   const fetchImpl = (async (_url: string, init?: RequestInit) => {
@@ -32,8 +33,9 @@ function setup(
       t += ms;
     },
     now: () => t,
+    onRetry: (e, n, ms) => retries.push([e.status, n, ms]),
   });
-  return { f, calls, waits };
+  return { f, calls, waits, retries };
 }
 
 const ok = (body = 'ok') => new Response(body, { status: 200 });
@@ -64,14 +66,20 @@ describe('politeFetcher', () => {
     expect(calls[0]!.headers.has('cookie')).toBe(false);
   });
 
-  it('retries 5xx up to retries then throws', async () => {
-    const { f, calls, waits } = setup([new Response('', { status: 503 })]);
+  it('retries 5xx up to retries with doubling backoff, then throws', async () => {
+    const { f, calls, waits, retries } = setup([
+      new Response('', { status: 503 }),
+    ]);
     const err = await f.get('https://x/a').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(FetchError);
     expect((err as FetchError).status).toBe(503);
     expect((err as FetchError).url).toBe('https://x/a');
     expect(calls).toHaveLength(3);
-    expect(waits.filter((w) => w === 10000)).toHaveLength(2);
+    expect(waits.filter((w) => w >= 10000)).toEqual([10000, 20000]);
+    expect(retries).toEqual([
+      [503, 1, 10000],
+      [503, 2, 20000],
+    ]);
     expect(calls[1]!.at - calls[0]!.at).toBeGreaterThanOrEqual(5000);
   });
 

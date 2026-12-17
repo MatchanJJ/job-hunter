@@ -2,12 +2,15 @@
 
 Placeholders in `<angle brackets>`. Never commit real values. Do the steps in order: the Migrate workflow only exists once this PR is on `main`, and the seed needs the schema.
 
-**Don't merge between 07:45 and 08:30 PHT.** A deploy restarts the worker and would drop that day's 08:00 collect. During the side-by-side period n8n's WF1 runs at 06:00 PHT, so the two crawlers never overlap.
+A deploy restarts the worker. A run in progress stops, and the next one starts about `POLL_INTERVAL_MINUTES` (default 15) later. The worker only crawls 07:00–23:00 PHT; during the side-by-side period n8n's WF1 runs at 06:00 PHT, so the two crawlers never overlap.
 
-## 1. Neon
+## 1. Supabase
 
-1. Create a Neon project (any region near the VM).
-2. Copy the **direct** (non-pooled) connection string, the one without `-pooler` in the host. Use it for both the worker and migrations: `<your-neon-direct-url>`.
+1. Create a Supabase project on the free plan, region **Southeast Asia (Singapore)**, next to Vercel (`sin1`) and the VM. Save the database password in your password manager.
+2. Open **Connect** and copy two URLs (put the password in yourself):
+   - **Session pooler** (host `…pooler.supabase.com`, port **5432**): `<your-supabase-session-url>`. Use it for the worker, migrations and backups. The worker needs session mode because it takes advisory locks, and the free plan's direct host is IPv6-only, which the VM and GitHub runners can't reach.
+   - **Transaction pooler** (same host, port **6543**): `<your-supabase-transaction-url>`. Use it for the web app on Vercel only.
+3. Turn the **Data API** off (Project Settings → Data API). The app talks plain Postgres and never uses it, and while it's on, the public `anon` key can read the `admin_user_status` view: views run as their owner, so the row-level security Supabase enables on every table doesn't apply to them. Leave Auth and Storage unused too.
 
 ## 2. GitHub secrets
 
@@ -15,7 +18,9 @@ Repo, Settings, Secrets and variables, Actions, New repository secret:
 
 | Secret               | Value                                                                   |
 | -------------------- | ----------------------------------------------------------------------- |
-| `DATABASE_URL_PROD`  | `<your-neon-direct-url>`                                                |
+| `DATABASE_URL_PROD`  | `<your-supabase-session-url>` (migrations)                              |
+| `SUPABASE_DB_URL`    | `<your-supabase-session-url>` (nightly backup)                          |
+| `BACKUP_PASSPHRASE`  | a long random passphrase; keep a copy in your password manager          |
 | `VM_HOST`            | `<vm-host-or-ip>`                                                       |
 | `VM_USER`            | `<vm-ssh-user>`                                                         |
 | `VM_SSH_KEY`         | private key of a dedicated deploy key (whole file, incl. header/footer) |
@@ -39,9 +44,12 @@ chmod 600 /opt/job-hunter/.env
 `/opt/job-hunter/.env`:
 
 ```
-DATABASE_URL=<your-neon-direct-url>
+DATABASE_URL=<your-supabase-session-url>
 CRAWL_USER_AGENT=<a current desktop browser user-agent string>
 LOG_LEVEL=info
+# optional, defaults shown
+POLL_INTERVAL_MINUTES=15
+RETENTION_DAYS=90
 ```
 
 Log in to GHCR with a PAT that has only `read:packages`:
@@ -66,14 +74,14 @@ free -h
 
 Merge outside 07:45–08:30 PHT. **Deploy worker** runs Migrate first, then pushes the image and runs `docker compose up -d` on the VM. Check both jobs are green in the Actions tab.
 
-Alternative, if you want the schema before merging: from a local checkout run ` DATABASE_URL='<your-neon-direct-url>' pnpm --filter @jh/db exec drizzle-kit migrate` (the leading space keeps it out of history when `HISTCONTROL=ignorespace`).
+Alternative, if you want the schema before merging: from a local checkout run ` DATABASE_URL='<your-supabase-session-url>' pnpm --filter @jh/db exec drizzle-kit migrate` (the leading space keeps it out of history when `HISTCONTROL=ignorespace`).
 
 ## 5. Seed your user
 
 From a local checkout, with your profile text in a file (20 to 4000 characters). Nothing is printed except ids and counts. The leading space keeps the URL out of history when `HISTCONTROL=ignorespace`.
 
 ```bash
- DATABASE_URL='<your-neon-direct-url>' pnpm tsx scripts/seed-dev-user.ts \
+ DATABASE_URL='<your-supabase-session-url>' pnpm tsx scripts/seed-dev-user.ts \
   --email <your-email> --name <your-name> --profile-file <path-to-profile.txt> \
   --keywords "react,next.js,python,typescript,flutter"
 ```
@@ -88,7 +96,7 @@ docker compose ps
 docker compose exec worker node dist/cli.js collect
 ```
 
-Check the latest `runs` row in Neon (SQL editor): `select ok, stats->>'jobsFound' as jobs_found, stats from runs where stage = 'collect' order by started_at desc limit 1;` Expect `ok = true` and a non-zero `jobs_found`. n8n keeps running alongside.
+Check the latest `runs` row in the Supabase SQL editor: `select ok, stats->>'jobsFound' as jobs_found, stats from runs where stage = 'collect' order by started_at desc limit 1;` Expect `ok = true` and a non-zero `jobs_found`. n8n keeps running alongside.
 
 ## 7. 3-day comparison with n8n
 
@@ -130,7 +138,7 @@ Scoring decrypts each user's stored API keys with one master keyring, `ENCRYPTIO
 4. Store your keys from a local checkout. Use **PowerShell**, not Git Bash, because Git Bash's terminal can show the "hidden" key prompts:
 
    ```powershell
-   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
+   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Supabase session pooler URL' -AsSecureString)))
    $env:ENCRYPTION_KEYS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'ENCRYPTION_KEYS JSON' -AsSecureString)))
    pnpm tsx scripts/seed-dev-user.ts --email <your-email> --name "<your-name>" --profile-file "$HOME\Documents\jh-profile.txt" --keywords "react,next.js,python,typescript,flutter" --exclude-terms "sales representative,sales agent,sales associate,sales executive,inside sales,cold call,appointment setter,telemarket,customer service,customer support,customer care,call center,call centre,graphic designer,video editor,photo editor,illustrator,voice actor,voice over,voiceover"
    Remove-Item Env:DATABASE_URL, Env:ENCRYPTION_KEYS
@@ -152,7 +160,7 @@ Scoring decrypts each user's stored API keys with one master keyring, `ENCRYPTIO
    cd /opt/job-hunter && docker compose exec worker node dist/cli.js score
    ```
 
-   In Neon: `select ok, stats from runs where stage = 'score' order by started_at desc limit 1;` Expect `ok = true` and `scored > 0` (it can take several minutes: requests on one key are spaced 45 s apart).
+   In the Supabase SQL editor: `select ok, stats from runs where stage = 'score' order by started_at desc limit 1;` Expect `ok = true` and `scored > 0` (it can take several minutes: requests on one key are spaced 45 s apart).
 
 ## 10. Phase 3: the new Telegram bot
 
@@ -171,7 +179,7 @@ The worker talks to everyone through one new bot that uses long polling, so it n
 4. Link your chat from a local checkout, in **PowerShell**:
 
    ```powershell
-   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
+   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Supabase session pooler URL' -AsSecureString)))
    $env:TELEGRAM_BOT_USERNAME = '<your_bot_username>'
    pnpm tsx scripts/dev-link-token.ts --email <your-email>
    Remove-Item Env:DATABASE_URL, Env:TELEGRAM_BOT_USERNAME
@@ -179,13 +187,13 @@ The worker talks to everyone through one new bot that uses long polling, so it n
 
    It prints one line, `https://t.me/<your_bot_username>?start=<token>`. Open it on your phone within 30 minutes and press **Start**. The bot answers "Linked! I'll message you when a strong match shows up. First search: tomorrow 8 AM. Commands: /top /stats /pause /help".
 
-5. Make yourself the admin so failure alerts ("🚨 collect failed", "0 jobs", decrypt problems) reach your chat. In the Neon SQL editor: `update users set role = 'admin' where email = '<your-email>';`
+5. Make yourself the admin so failure alerts ("🚨 collect failed", "0 jobs", decrypt problems) reach your chat. In the Supabase SQL editor: `update users set role = 'admin' where email = '<your-email>';`
 
 6. Try `/top` and `/stats`. A user's first 08:00 run sends only their 5 best matches; the rest show in the 8 PM digest, `/top` and the sheet. After that, every new strong match is alerted. From now on, strong matches arrive after the 08:00 run, the digest at 8 PM, and the weekly report on Sundays at 6 PM. `/pause` stops alerts, the digest and the weekly report; scoring continues.
 
 ## 11. Phase 4: the web app (Vercel + Google sign-in)
 
-The web app runs on Vercel and shares the Neon database with the worker. You create the Google OAuth client and the Vercel project yourself; nothing here uses your accounts for you. Do the steps in order, because the Google client needs the Vercel URL and Vercel needs the Google client.
+The web app runs on Vercel and shares the Supabase database with the worker. You create the Google OAuth client and the Vercel project yourself; nothing here uses your accounts for you. Do the steps in order, because the Google client needs the Vercel URL and Vercel needs the Google client.
 
 1. **Vercel project.** On vercel.com, **Add New → Project**, import `MatchanJJ/job-hunter`, set **Root Directory** to `apps/web` (framework: Next.js), and deploy. The first deploy builds fine but every page returns an error until the env is set (step 4). Note the production URL, for example `https://job-hunter-xyz.vercel.app`: that is `<app-url>` below (no trailing slash).
 
@@ -199,7 +207,7 @@ The web app runs on Vercel and shares the Neon database with the worker. You cre
 
    | Name                    | Value                                                                                                |
    | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-   | `DATABASE_URL`          | Neon's **pooled** connection string (the host with `-pooler`)                                        |
+   | `DATABASE_URL`          | `<your-supabase-transaction-url>`, the **transaction** pooler (port 6543)                            |
    | `ENCRYPTION_KEYS`       | the same JSON as on the VM (§9), no quotes around it                                                 |
    | `GOOGLE_CLIENT_ID`      | from step 3                                                                                          |
    | `GOOGLE_CLIENT_SECRET`  | from step 3                                                                                          |
@@ -219,7 +227,7 @@ The web app runs on Vercel and shares the Neon database with the worker. You cre
 
 7. **Sign yourself in.** Open `<app-url>` and press **Continue with Google** with the same Google account email you seeded (§5). No invite code is needed: the app takes over your seeded account, so your keys, profile and Telegram link stay. Google shows the consent screen; allow everything. You land on the sheet step: press **Create my sheet**, then continue through Telegram (already linked, so press **Open Telegram** only if you want to re-link) to **You're set**. Expected: done in a few minutes, and a "Job Hunter — <your first name>" sheet in your Drive. It stays empty until Phase 5 adds the sheet sync.
 
-8. **Admin and invites.** Open `<app-url>/admin` (only your admin account can see it; everyone else gets "not found"). **Create code** makes an invite valid for 7 days by default and shows the link to send, `<app-url>/?invite=<code>`. From a local checkout you can also print a never-expiring code: ` DATABASE_URL='<your-neon-direct-url>' pnpm --filter @jh/db invite:create`.
+8. **Admin and invites.** Open `<app-url>/admin` (only your admin account can see it; everyone else gets "not found"). **Create code** makes an invite valid for 7 days by default and shows the link to send, `<app-url>/?invite=<code>`. From a local checkout you can also print a never-expiring code: ` DATABASE_URL='<your-supabase-session-url>' pnpm --filter @jh/db invite:create`.
 
 ## 12. Phase 5: sheet sync
 
@@ -236,8 +244,20 @@ Every 5 minutes the worker copies each user's scored jobs and button presses int
 
 3. Check: `docker compose ps` shows the worker `Up`, and `docker compose logs --tail 20 worker` shows no `Invalid env`.
 
-4. Your sheet fills with your scored jobs, up to 500 rows every 5 minutes (a big backlog takes a few rounds). Press **Applied**, **Save** or **Skip** on an alert in Telegram; the row's Status changes in the sheet within 10 minutes. In Neon: `select ok, stats from runs where stage = 'sheet_sync' order by started_at desc limit 1;` shows the last run.
+4. Your sheet fills with your scored jobs, up to 500 rows every 5 minutes (a big backlog takes a few rounds). Press **Applied**, **Save** or **Skip** on an alert in Telegram; the row's Status changes in the sheet within 10 minutes. In the Supabase SQL editor: `select ok, stats from runs where stage = 'sheet_sync' order by started_at desc limit 1;` shows the last run.
 
 Edits you make in the sheet are overwritten on the next change to that job. Use the Telegram buttons to change a job's status.
 
-5. **Check Neon usage in the first week.** The sync touches the database every 5 minutes, so Neon's compute rarely gets to sleep. Open Neon → your project → **Usage** after a few days and compare the compute hours with your plan's monthly allowance. If it's on track to run out, tell me: the fix is one schedule change (for example every 15 minutes, 7 AM to midnight only).
+5. **Check Supabase usage in the first week.** Supabase free has no compute meter; the limits are 500 MB of database and 5 GB/month of egress. Open Supabase → your project → **Usage** after a few days. Housekeeping deletes jobs older than `RETENTION_DAYS` (default 90) every night, which keeps the database at roughly 130 MB for 20 users.
+
+## 13. Backups
+
+Supabase free has no automatic backups.
+
+- **Nightly:** the **DB backup** workflow dumps the database at 02:30 PHT, encrypts it with `BACKUP_PASSPHRASE` and keeps it as an Actions artifact for 7 days. Run it by hand from Actions → DB backup → **Run workflow**. The repo is public, which is why the dump is encrypted: anyone signed in to GitHub can download artifacts.
+- **Before a risky change** (migration, cleanup, bulk delete), from a local checkout: ` DIRECT_URL='<your-supabase-session-url>' bash scripts/backup-now.sh before-migration`. It writes `backups/<time>-before-migration.dump` (gitignored).
+- **Restore** into an empty project: run the migrations against it (` DIRECT_URL='<url>' pnpm --filter @jh/db exec drizzle-kit migrate`), then
+  ```bash
+  gpg -d jobhunter-<time>.dump.gpg > restore.dump   # skip for backup-now dumps
+  pg_restore --dbname='<url>' --data-only --no-owner --no-privileges --single-transaction restore.dump
+  ```

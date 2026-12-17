@@ -54,6 +54,11 @@ export function createContext() {
   const fetcher = createPoliteFetcher({
     ...CRAWL_LIMITS,
     userAgent: env.CRAWL_USER_AGENT,
+    onRetry: (err, attempt, waitMs) =>
+      log.warn(
+        { status: err.status, url: err.url, attempt, waitMs },
+        'crawl retry after backoff',
+      ),
   });
   const keyring = parseKeyring(env.ENCRYPTION_KEYS);
   const sheetAlerts = new Map<string, number>(); // daily admin-alert throttle for sheet sync
@@ -107,7 +112,10 @@ export function createContext() {
       ),
     housekeeping: () =>
       withRun(db, notifier, log, 'housekeeping', async (stats) =>
-        Object.assign(stats, await runHousekeeping({ db })),
+        Object.assign(
+          stats,
+          await runHousekeeping({ db, retentionDays: env.RETENTION_DAYS }),
+        ),
       ),
     sheetSync: () =>
       withRun(db, notifier, log, 'sheet_sync', async (stats) =>
@@ -150,6 +158,7 @@ export function createContext() {
     db,
     log,
     bot,
+    pollIntervalMinutes: env.POLL_INTERVAL_MINUTES,
     jobs: {
       digest: lockedAs('digest', stage.digest),
       weekly: lockedAs('weekly', stage.weekly),

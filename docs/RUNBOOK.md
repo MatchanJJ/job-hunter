@@ -3,9 +3,9 @@
 | | |
 | --- | --- |
 | For | Mark (admin) |
-| Setup steps | `deploy/README.md` §1–§12 (VM, Neon, bot, Vercel, Google, sheet sync) |
+| Setup steps | `deploy/README.md` §1–§12 (VM, Supabase, bot, Vercel, Google, sheet sync) |
 
-This covers inviting people, running the pilot, moving off n8n, and rolling back. Placeholders are in `<angle brackets>`. SQL runs in the Neon SQL editor.
+This covers inviting people, running the pilot, moving off n8n, and rolling back. Placeholders are in `<angle brackets>`. SQL runs in the Supabase SQL editor.
 
 ## 1. Before you invite anyone
 
@@ -66,7 +66,7 @@ Do this right after a successful 08:00 run, so the next day's alerts start clean
 3. From a local checkout, in **PowerShell**, dry run first:
 
    ```powershell
-   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Neon direct URL' -AsSecureString)))
+   $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Supabase session pooler URL' -AsSecureString)))
    pnpm tsx scripts/import-n8n-history.ts --user <your-email> --csv "$HOME\Documents\jobs.csv" --dry-run
    ```
 
@@ -103,4 +103,4 @@ Do this right after a successful 08:00 run, so the next day's alerts start clean
 When the pilot week looks good (§2 targets) and the alert-speed check in §1 step 3 passes with the pilot users on board:
 
 1. Create one invite code per classmate on `/admin` and send the links.
-2. Keep an eye on the admin alerts and on Neon usage (`deploy/README.md` §12 step 5) for the first week. More users means more database work.
+2. Keep an eye on the admin alerts and on Supabase usage (database size against the 500 MB cap, egress against 5 GB/month) for the first week. More users means more database work.

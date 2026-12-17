@@ -38,7 +38,7 @@ He wants his **friends and classmates** to use it too. Each person sets their ow
 - **Google OAuth.** `drive.file` is a non-sensitive Drive scope. It lets the app create files and edit files the app created. Apps using only non-sensitive scopes don't need Google's verification. An External app left in **Testing** gets refresh tokens that **expire after 7 days**, so the app must be set to **In production**. That opens sign-in to any Google account, so access is gated by invite codes.
 - **Telegram.** One bot can serve everyone. Messages go to a `chat_id`, and the bot can only message people who pressed /start. Limits: ~1 msg/s per chat, ~30 msg/s overall. `callback_data` is ≤ 64 bytes.
 - **OnlineJobs.ph.** robots.txt crawl-delay is 5 s. Stay logged out. Blocking of datacenter IPs has been reported, but the current Azure VM works today. Scraping happens once for everyone, never per user.
-- **Hosting.** Azure VM B2ats_v2 (2 vCPU, 1 GiB RAM, Malaysia West) on Azure for Students credit. Vercel Hobby and Neon free tier for the rest. Total target cost is about ₱0/month beyond the Azure credit.
+- **Hosting.** Azure VM B2ats_v2 (2 vCPU, 1 GiB RAM, Malaysia West) on Azure for Students credit. Vercel Hobby and Supabase free tier for the rest (moved from Neon in Dec 2026, see TRD §2). Total target cost is about ₱0/month beyond the Azure credit.
 - **LLM.** Users bring free-tier Groq and/or Gemini keys. Free-tier daily request caps are per key, so one user's usage never affects another's. Scoring must stay frugal: pre-filter, then batch several jobs per request.
 - **Mark's workflow.** Docs first (PRD, TRD, App Flow, Design Brief, DB Schema, Implementation Plan), phase by phase, small conventional commits, conventional branch names, CI, PRs on MatchanJJ, no pushing to main.
 
@@ -66,7 +66,7 @@ Claude's calls (Mark can overturn any):
 - **Web:** Next.js (App Router) on Vercel. Google sign-in (TRD uses `arctic` + `jose` instead of Auth.js), scopes `openid email profile https://www.googleapis.com/auth/drive.file`, `access_type=offline`, `prompt=consent` to get a refresh token.
 - **Worker:** Node + TypeScript in Docker on the existing VM, **replacing the n8n container at cutover**. An in-process scheduler (node-cron, Asia/Manila time). Telegram via **long polling** (`getUpdates`), so no public URL or ngrok is needed.
 - **A new bot** for the multi-user version, so the n8n bot keeps working until cutover (one bot can't do both webhook and polling).
-- **Database:** Neon Postgres, shared by web and worker.
+- **Database:** Supabase Postgres (plain Postgres, free tier), shared by web and worker.
 - **Secrets:** LLM keys and Google refresh tokens are encrypted with AES-256-GCM using a master key held only in env vars (Vercel + VM), with a `key_version` column for rotation. Never logged, never sent back to the browser (show the last 4 characters only). Bot token and master key live in env only, never in the repo.
 - **Invite-only:** Mark generates single-use invite codes. Sign-in without a valid code or an existing account is refused.
 - **Sheet:** created by the web app at the end of onboarding in the user's Drive (title "Job Hunter — <name>", one `jobs` tab), and written one-way by the worker.
@@ -81,7 +81,7 @@ Claude's calls (Mark can overturn any):
         Next.js web (Vercel)                           │  │ long polling
   sign-in · onboarding · settings · admin              │  ▼
                  │                          Worker (Docker on Azure VM)
-                 └──────► Neon Postgres ◄──── scheduler · scraper · scorer
+                 └──► Supabase Postgres ◄──── scheduler · scraper · scorer
                                                · alerter · bot · sheet sync
                                                   │            │
                                         OnlineJobs.ph    Groq / Gemini (user keys)
@@ -125,7 +125,7 @@ Every change to a user's job row marks it unsynced. Every 5 minutes the worker b
 - Worker crashes and failed runs go to Mark's Telegram (today's WF0).
 - Structured logs with secrets redacted.
 - Health check: the admin page shows the last successful run per stage.
-- Backups: Neon point-in-time restore on the free tier, plus a weekly `pg_dump` to a private place (builder's call).
+- Backups: Supabase free has none built in, so `db-backup.yml` makes a nightly encrypted `pg_dump` (artifact kept 7 days) and `scripts/backup-now.sh` makes one on demand.
 - Deploy: GitHub Actions runs lint, typecheck and tests on PRs. On merge to main it builds the worker image to GHCR and the VM pulls it. Vercel deploys the web app from main.
 
 ## 7. Data model (outline — full schema in the DB Schema doc)

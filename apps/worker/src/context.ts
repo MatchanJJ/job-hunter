@@ -54,6 +54,11 @@ export function createContext() {
   const fetcher = createPoliteFetcher({
     ...CRAWL_LIMITS,
     userAgent: env.CRAWL_USER_AGENT,
+    onRetry: (err, attempt, waitMs) =>
+      log.warn(
+        { status: err.status, url: err.url, attempt, waitMs },
+        'crawl retry after backoff',
+      ),
   });
   const keyring = parseKeyring(env.ENCRYPTION_KEYS);
   const sheetAlerts = new Map<string, number>(); // daily admin-alert throttle for sheet sync

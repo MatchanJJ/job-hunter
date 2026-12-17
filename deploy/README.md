@@ -10,7 +10,7 @@ A deploy restarts the worker. A run in progress stops, and the next one starts a
 2. Open **Connect** and copy two URLs (put the password in yourself):
    - **Session pooler** (host `…pooler.supabase.com`, port **5432**): `<your-supabase-session-url>`. Use it for the worker, migrations and backups. The worker needs session mode because it takes advisory locks, and the free plan's direct host is IPv6-only, which the VM and GitHub runners can't reach.
    - **Transaction pooler** (same host, port **6543**): `<your-supabase-transaction-url>`. Use it for the web app on Vercel only.
-3. Use only plain Postgres features. Leave the Data API, Auth and Storage unused.
+3. Turn the **Data API** off (Project Settings → Data API). The app talks plain Postgres and never uses it, and while it's on, the public `anon` key can read the `admin_user_status` view: views run as their owner, so the row-level security Supabase enables on every table doesn't apply to them. Leave Auth and Storage unused too.
 
 ## 2. GitHub secrets
 

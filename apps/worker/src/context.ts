@@ -112,7 +112,10 @@ export function createContext() {
       ),
     housekeeping: () =>
       withRun(db, notifier, log, 'housekeeping', async (stats) =>
-        Object.assign(stats, await runHousekeeping({ db })),
+        Object.assign(
+          stats,
+          await runHousekeeping({ db, retentionDays: env.RETENTION_DAYS }),
+        ),
       ),
     sheetSync: () =>
       withRun(db, notifier, log, 'sheet_sync', async (stats) =>

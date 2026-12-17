@@ -58,7 +58,7 @@ IDs are referenced from the TRD and the Implementation Plan.
 - **FR-9** The user lands on a "You're set" screen saying when the first matches will arrive.
 
 **Daily pipeline**
-- **FR-10** Collect once per day at 08:00 Asia/Manila. Search all active users' keywords (shared, deduped, fairness rule in the TRD) and fetch details for new jobs. Respect the 5 s crawl delay.
+- **FR-10** Collect every 15 minutes (configurable, minimum 10, with ±2 min jitter) between 07:00 and 23:00 Asia/Manila. Search all active users' keywords (shared, deduped, fairness rule in the TRD) and fetch details for new jobs. Respect the 5 s crawl delay.
 - **FR-11** Per user: pre-filter new jobs by their keywords and exclude terms, then score them with the user's own key against their profile. Each job gets a score of 0–100, a fit (strong / possible / weak), reasons and red flags.
 - **FR-12** Fall back to the user's second key when the first fails. A failed batch is retried on the next run, up to 3 attempts.
 - **FR-13** Jobs older than 10 days that are still undecided become `expired` and are never scored or alerted.
@@ -90,10 +90,10 @@ IDs are referenced from the TRD and the Implementation Plan.
 - **NFR-1 Security.** LLM keys and Google refresh tokens are encrypted at rest (AES-256-GCM). They are never logged, never returned to the browser, and never readable by the admin UI.
 - **NFR-2 Isolation.** Every query on per-user data is scoped by `user_id`. Bot actions are authorised by the Telegram user ID linked to that account.
 - **NFR-3 Politeness.** At least 5 s between requests to OnlineJobs.ph, logged out, one collect per day, a hard cap on requests per run.
-- **NFR-4 Cost.** Runs on the existing Azure VM (B2ats_v2) plus the Vercel Hobby and Neon free tiers.
+- **NFR-4 Cost.** Runs on the existing Azure VM (B2ats_v2) plus the Vercel Hobby and Supabase free tiers (500 MB storage, 5 GB/month egress, no automatic backups, so a nightly encrypted backup runs in GitHub Actions).
 - **NFR-5 Reliability.** One user's broken key, token or Telegram chat never stops other users' processing.
 - **NFR-6 Usability.** Mobile-first web pages. Onboarding works on a phone in ≤ 5 minutes.
-- **NFR-7 Latency.** Alerts are sent within 60 minutes of the 08:00 collect starting, for up to 30 users.
+- **NFR-7 Latency.** Alerts are sent within 60 minutes of the collect run that found the job, for up to 30 users. Jobs found overnight are alerted after 07:00.
 - **NFR-8 Maintainability.** TypeScript monorepo, CI on every PR, conventional commits, small PRs.
 
 ## 6. Out of scope (v1)

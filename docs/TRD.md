@@ -11,7 +11,7 @@
 ## 1. Architecture
 
 ```
-Browser ──HTTPS──► apps/web (Next.js on Vercel) ──SQL──► Neon Postgres ◄──SQL── apps/worker (Docker, Azure VM)
+Browser ──HTTPS──► apps/web (Next.js on Vercel) ──SQL──► Supabase Postgres ◄──SQL── apps/worker (Docker, Azure VM)
                          │                                                        │   │   │   │
                          ├─► Google OAuth / Sheets (create)                       │   │   │   └─► Google OAuth + Sheets (sync)
                          └─► Groq / Gemini (key test only)                        │   │   └─────► Groq / Gemini (scoring)
@@ -31,9 +31,9 @@ Browser ──HTTPS──► apps/web (Next.js on Vercel) ──SQL──► Neo
 | Monorepo | pnpm workspaces |
 | Web | Next.js App Router (current stable at scaffold), React Server Components + Server Actions, Tailwind CSS |
 | Auth | `arctic` (Google OAuth 2.0 + PKCE), `jose` (HS256 session JWT in an httpOnly cookie) |
-| DB | Neon Postgres 16+, Drizzle ORM + drizzle-kit migrations, `pg` (node-postgres) driver via `drizzle-orm/node-postgres`, so the same client works against Neon and the plain Postgres used in tests |
+| DB | Supabase Postgres 17 (free tier, plain Postgres only: no Supabase-only features), Drizzle ORM + drizzle-kit migrations, `pg` (node-postgres) driver via `drizzle-orm/node-postgres`, so the same client works against Supabase and the plain Postgres used in tests. Moved from Neon in Dec 2026 after the worker used up Neon's free compute hours |
 | Validation | `zod` (forms, env, LLM output) |
-| Worker scheduler | `node-cron` with `timezone: 'Asia/Manila'` |
+| Worker scheduler | A jittered `setTimeout` loop for the pipeline; `node-cron` with `timezone: 'Asia/Manila'` for the rest |
 | Telegram | `grammy` + `@grammyjs/auto-retry` + `@grammyjs/transformer-throttler` |
 | Google APIs | `googleapis` (Sheets v4) using an OAuth2 client built from each user's refresh token |
 | HTTP crawl | Node `fetch` (undici) and the regex parsers ported from n8n |
@@ -65,7 +65,10 @@ job-hunter/
 
 | Name | Web | Worker | Notes |
 | --- | :-: | :-: | --- |
-| `DATABASE_URL` | ✓ | ✓ | Neon pooled URL (web), direct URL (worker + migrations) |
+| `DATABASE_URL` | ✓ | ✓ | Supabase **transaction** pooler, port 6543 (web). Supabase **session** pooler, port 5432 (worker): the worker's session advisory locks don't work in transaction mode, and the direct host is IPv6-only on the free plan while the VM is IPv4. node-postgres never uses named prepared statements, so transaction mode needs no extra setting |
+| `DIRECT_URL` | | | Migrations and `pg_dump` (session pooler, port 5432). drizzle-kit falls back to `DATABASE_URL` |
+| `POLL_INTERVAL_MINUTES` | | ✓ | Pipeline interval, default 15, minimum 10 (§7.1) |
+| `RETENTION_DAYS` | | ✓ | Housekeeping deletes older jobs, default 90, minimum 30 (§7.1) |
 | `ENCRYPTION_KEYS` | ✓ | ✓ | JSON `{"1":"<base64 32 bytes>"}`. The highest version encrypts, any listed version decrypts |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ✓ | ✓ | Worker needs them to refresh access tokens |
 | `SESSION_SECRET` | ✓ | | ≥ 32 random bytes |
@@ -144,11 +147,11 @@ Server Action `createUserSheet()`: refresh the access token, call `spreadsheets.
 
 | Cron | Job | Notes |
 | --- | --- | --- |
-| `0 8 * * *` | `daily`: `expire` → `collect` → `score` → `alert` | Sequential under lock `daily` |
+| every `POLL_INTERVAL_MINUTES` (default 15) ± 2 min jitter, 07:00–23:00 only | `daily`: `expire` → `collect` → `score` → `alert` | Sequential under lock `daily`. A timer loop, not cron: the next run is scheduled when the current one ends, so runs never overlap. No runs overnight, so alerts never arrive while people sleep |
 | `*/5 * * * *` | `sheetSync` | Lock `sheet_sync` |
 | `0 20 * * *` | `digest` | |
 | `0 18 * * 0` | `weekly` | |
-| `30 3 * * *` | `housekeeping`: delete used or expired `link_tokens` older than 1 day, delete `runs` older than 90 days, set `jobs.page_text = NULL` 30 days after `found_at` | |
+| `30 3 * * *` | `housekeeping`: delete used or expired `link_tokens` older than 1 day, delete `runs` older than 90 days, set `jobs.page_text = NULL` 30 days after `found_at`, delete `jobs` older than `RETENTION_DAYS` (default 90) unless someone marked them `applied` or `saved` (their `user_jobs` rows go by cascade) | Keeps the database under Supabase free's 500 MB |
 
 `pnpm --filter worker job <name>` runs any job once (for admin and tests). Every job writes one `runs` row with `stats` jsonb, and `error` set on failure. A failure sends an admin alert (FR-25).
 
@@ -160,7 +163,7 @@ Server Action `createUserSheet()`: refresh the access token, call `spreadsheets.
    - If `|A| ≥ cap`, return `rotate(A, cap, runIndex)`. Otherwise return `A ∪ rotate(B, cap − |A|, runIndex)`.
    - `rotate(list, n, i)` takes `n` items starting at `(i·n) mod len`, wrapping around, with no duplicates when `n ≥ len`.
    - `runIndex` = the number of completed `collect` runs.
-2. For each keyword, fetch `https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=<encoded>` (one page per keyword, as today) through `PoliteFetcher` (≥ 5,000 ms between requests across the whole process, 30 s timeout, 3 tries with 10 s backoff, `CRAWL_USER_AGENT`, no cookies).
+2. For each keyword, fetch `https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=<encoded>` (one page per keyword, as today) through `PoliteFetcher` (≥ 5,000 ms between requests across the whole process, 30 s timeout, 3 tries with exponential backoff of 10 s then 20 s on 429/5xx, each retry logged, `CRAWL_USER_AGENT`, no cookies).
 3. `parseSearchPage(html): { id: string; slug: string; url: string; title: string }[]` is ported from the n8n regex (`/\/jobseekers\/job\/([A-Za-z0-9-]*?)-?(\d{5,})(?=["'?#])/g`). Insert unseen jobs with `detail_status='pending'` and append the keyword to `keywords_hit` for every job found.
 4. Fetch details: `detail_status='pending'` found in the last 10 days, newest first (`found_at DESC`), limit 150 (Mark's decision: fresh jobs are worth more and anything older can't be scored), through the same fetcher. `parseJobPage(html)` returns `{ title, employmentType, salary, hoursPerWeek, description (≤1500 chars), pageText (≤6000 chars) }` (ported from n8n's `toText` + `grab`). Success → `done`. A fourth failed attempt → `failed`.
 5. Stats: `{ keywords, searchPages, jobsFound, newJobs, detailsFetched, detailsPending }`. If `jobsFound === 0` and `keywords > 0`, send the admin alert "possible block or layout change" and **don't** touch existing data.
@@ -257,8 +260,9 @@ Any message from a chat with no link gets the invite-only reply. Linked users' o
 - **CI (`ci.yml`, every PR):** pnpm install, lint, typecheck, vitest (Postgres 16 service), `drizzle-kit check`, `next build`.
 - **Migrate (`migrate.yml`, on push to main when `packages/db/migrations/**` changes, and `workflow_dispatch`):** `drizzle-kit migrate` against prod `DATABASE_URL`. The deploy workflow calls it first, so a new image never starts against an old schema.
 - **Deploy worker (`deploy-worker.yml`, on push to main touching worker, core or db):** build and push `ghcr.io/matchanjj/job-hunter-worker:{sha,latest}`, then SSH to the VM and run `docker compose pull && docker compose up -d`.
-- **Web:** Vercel project with root `apps/web`, production branch `main`, preview deploys on PRs pointing at a Neon dev branch.
-- **Secrets needed from Mark** (he sets them himself; the builder never handles his secrets): Neon URLs, `ENCRYPTION_KEYS`, Google OAuth client, `SESSION_SECRET`, new bot token, VM SSH key, host, user and `VM_SSH_KNOWN_HOSTS` for Actions, GHCR pull credentials on the VM.
+- **Web:** Vercel project with root `apps/web`, production branch `main`, preview deploys on PRs.
+- **DB backup (`db-backup.yml`, nightly 02:30 Manila and `workflow_dispatch`):** Supabase free has no automatic backups. `pg_dump` 17 of the `public` schema, encrypted with gpg (`BACKUP_PASSPHRASE`) because the repo is public, uploaded as an artifact kept 7 days. `scripts/backup-now.sh` makes a manual dump before risky changes.
+- **Secrets needed from Mark** (he sets them himself; the builder never handles his secrets): Supabase URLs (`DATABASE_URL_PROD` and `SUPABASE_DB_URL` repo secrets), `BACKUP_PASSPHRASE`, `ENCRYPTION_KEYS`, Google OAuth client, `SESSION_SECRET`, new bot token, VM SSH key, host, user and `VM_SSH_KNOWN_HOSTS` for Actions, GHCR pull credentials on the VM.
 
 ## 10. Observability
 
@@ -275,5 +279,6 @@ Any message from a chat with no link gets the invite-only reply. Linked users' o
 ## 12. Open risks (technical)
 
 - The HTML layout of OnlineJobs.ph can change. Fixture tests detect it, and the 0-result alert catches it in production.
-- Neon free-tier compute auto-suspends. A cold start adds about 1 s to the first query, which is acceptable.
+- Supabase free: 500 MB storage and 5 GB/month egress. Retention (§7.1) keeps the database at about 130 MB for 20 users. A free project can be paused after about 7 days of low activity; the worker's steady queries should prevent that, and a paused project is restored from the Supabase dashboard.
+- Crawling every 15 minutes is about 96× the old once-a-day traffic to OnlineJobs.ph. If the site pushes back (403/429), collect stops for that run and admins get an alert; raise `POLL_INTERVAL_MINUTES`.
 - The throttler holds queued sends in memory. `alerted_at` is set right after each successful send, so a crash mid-alert never double-sends. Anything unsent goes out on the next `daily` run, or on a manual `pnpm --filter worker job alert`.

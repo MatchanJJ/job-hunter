@@ -155,6 +155,7 @@ export function createContext() {
     db,
     log,
     bot,
+    pollIntervalMinutes: env.POLL_INTERVAL_MINUTES,
     jobs: {
       digest: lockedAs('digest', stage.digest),
       weekly: lockedAs('weekly', stage.weekly),

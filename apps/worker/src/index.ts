@@ -1,18 +1,24 @@
 import { GrammyError } from 'grammy';
 import cron from 'node-cron';
 import { createContext } from './context';
+import { inActiveHours, nextPollDelayMs } from './lib/poll';
 
-const { db, log, jobs, bot } = createContext();
+const { db, log, jobs, bot, pollIntervalMinutes } = createContext();
 
-const task = cron.schedule(
-  '0 8 * * *',
-  () => {
-    void jobs
-      .daily()
-      .catch((err: unknown) => log.error({ err }, 'daily failed'));
-  },
-  { timezone: 'Asia/Manila' },
-);
+// The next run is scheduled only after this one ends, so runs never pile up.
+let pollTimer: NodeJS.Timeout | undefined;
+const schedulePoll = (): void => {
+  pollTimer = setTimeout(() => {
+    void (async () => {
+      if (inActiveHours(new Date()))
+        await jobs
+          .daily()
+          .catch((err: unknown) => log.error({ err }, 'daily failed'));
+      schedulePoll();
+    })();
+  }, nextPollDelayMs(pollIntervalMinutes));
+};
+schedulePoll();
 
 const manila = { timezone: 'Asia/Manila' };
 const digestTask = cron.schedule(
@@ -54,7 +60,7 @@ const housekeepingTask = cron.schedule(
 
 const shutdown = (): void => {
   void (async () => {
-    await task.stop();
+    clearTimeout(pollTimer);
     await digestTask.stop();
     await weeklyTask.stop();
     await sheetSyncTask.stop();
@@ -89,4 +95,4 @@ void bot
     process.exit(1);
   });
 
-log.info('worker started');
+log.info({ pollIntervalMinutes }, 'worker started');

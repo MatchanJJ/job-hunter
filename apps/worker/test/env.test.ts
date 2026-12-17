@@ -37,3 +37,19 @@ describe('worker env Google client', () => {
       expect(loadWorkerEnv).toThrow(name);
     });
 });
+
+describe('worker env POLL_INTERVAL_MINUTES', () => {
+  const load = (v?: string) => {
+    for (const [k, val] of Object.entries(base)) vi.stubEnv(k, val);
+    vi.stubEnv('APP_URL', 'https://app.test');
+    vi.stubEnv('POLL_INTERVAL_MINUTES', v);
+    return loadWorkerEnv();
+  };
+  it('defaults to 15 and reads a number', () => {
+    expect(load().POLL_INTERVAL_MINUTES).toBe(15);
+    expect(load('30').POLL_INTERVAL_MINUTES).toBe(30);
+  });
+  it('rejects anything under 10', () => {
+    expect(() => load('5')).toThrow(/POLL_INTERVAL_MINUTES/);
+  });
+});

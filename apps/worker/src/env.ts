@@ -17,6 +17,8 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   APP_URL: z.url().transform((u) => u.replace(/\/+$/, '')),
+  // Minimum 10 keeps the crawl polite to OnlineJobs.ph.
+  POLL_INTERVAL_MINUTES: z.coerce.number().int().min(10).default(15),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),

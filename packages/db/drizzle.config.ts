@@ -4,5 +4,8 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/schema.ts',
   out: './migrations',
-  dbCredentials: { url: process.env.DATABASE_URL ?? '' },
+  // Migrations use the session pooler/direct URL; the app may use the transaction pooler.
+  dbCredentials: {
+    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? '',
+  },
 });

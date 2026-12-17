@@ -1,0 +1,41 @@
+name: DB backup
+
+on:
+  schedule:
+    # 02:30 Manila, an hour before housekeeping deletes old rows.
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      # The repo is public, so artifacts are readable by any signed-in GitHub user: encrypt the dump.
+      - name: Dump and encrypt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Set the SUPABASE_DB_URL and BACKUP_PASSPHRASE repo secrets"
+            exit 1
+          fi
+          file="jobhunter-$(date -u +%Y%m%d-%H%M).dump.gpg"
+          # pg_dump 17 matches Supabase's server version; -e passes the URL without putting it in argv.
+          docker run --rm -e SUPABASE_DB_URL postgres:17 \
+            sh -c 'pg_dump "$SUPABASE_DB_URL" --format=custom --schema=public --no-owner --no-privileges' \
+            | gpg --batch --symmetric --cipher-algo AES256 --pinentry-mode loopback \
+                --passphrase-fd 3 --output "$file" 3<<<"$BACKUP_PASSPHRASE"
+          test -s "$file"
+          ls -lh "$file"
+          echo "BACKUP_FILE=$file" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 7
+          if-no-files-found: error

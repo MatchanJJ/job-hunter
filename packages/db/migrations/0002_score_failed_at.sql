@@ -1,0 +1,1 @@
+ALTER TABLE "user_jobs" ADD COLUMN "score_failed_at" timestamp with time zone;

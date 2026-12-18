@@ -225,6 +225,7 @@ export const userJobs = pgTable(
     redFlags: text('red_flags'),
     model: text('model'),
     scoreAttempts: smallint('score_attempts').notNull().default(0),
+    scoreFailedAt: tstz('score_failed_at'),
     sheetRow: integer('sheet_row'),
     createdAt: createdAt(),
     scoredAt: tstz('scored_at'),

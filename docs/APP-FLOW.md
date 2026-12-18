@@ -108,7 +108,7 @@ sequenceDiagram
 stateDiagram-v2
   [*] --> pending: matches user's filters
   pending --> scored: LLM scored
-  pending --> score_failed: 3 failed attempts
+  pending --> score_failed: 3 failed attempts, one per day
   scored --> alerted: score ≥ min & alert sent
   scored --> applied: button
   scored --> saved: button

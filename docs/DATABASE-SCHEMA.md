@@ -162,6 +162,7 @@ CREATE TABLE user_jobs (
   red_flags       text,
   model           text,                              -- e.g. 'groq:openai/gpt-oss-120b'
   score_attempts  smallint NOT NULL DEFAULT 0,
+  score_failed_at timestamptz,                       -- last failed attempt; at most one attempt per Manila day
   sheet_row       integer,                           -- 1-based row in the user's sheet; NULL = not written yet
   created_at      timestamptz NOT NULL DEFAULT now(),
   scored_at       timestamptz,
@@ -208,7 +209,7 @@ CREATE INDEX runs_stage_started ON runs (stage, started_at DESC);
 | --- | --- | --- |
 | *(none)* → `pending` | score/match | `created_at` |
 | `pending` → `scored` | score | score, fit, reasons, red_flags, model, `scored_at`, `synced_at=NULL` |
-| `pending` → `pending` (attempt failed) | score | `score_attempts += 1` |
+| `pending` → `pending` (attempt failed) | score | `score_attempts += 1`, `score_failed_at=now()`; not retried until the next Manila day |
 | `pending` → `score_failed` | score, on the 3rd failure | `synced_at=NULL` |
 | `scored` → `alerted` | alert | `alerted_at`, `synced_at=NULL` |
 | any → `applied`/`saved`/`skipped` | bot button | `decided_at`, `synced_at=NULL` |

@@ -101,6 +101,8 @@ export async function pickPending(
         eq(userJobs.userId, userId),
         eq(userJobs.status, 'pending'),
         lt(userJobs.scoreAttempts, 3),
+        // One failed attempt per Manila day, so 3 attempts span 3 days however often the poll runs.
+        sql`(${userJobs.scoreFailedAt} IS NULL OR ${userJobs.scoreFailedAt} < date_trunc('day', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'Asia/Manila')`,
         sql`${jobs.foundAt} >= now() - interval '10 days'`,
       ),
     )
@@ -162,6 +164,7 @@ export async function recordScoreFailure(
     .update(userJobs)
     .set({
       scoreAttempts: sql`${userJobs.scoreAttempts} + 1`,
+      scoreFailedAt: sql`now()`,
       status: sql`CASE WHEN ${userJobs.scoreAttempts} + 1 >= 3 THEN 'score_failed'::user_job_status ELSE ${userJobs.status} END`,
       syncedAt: sql`CASE WHEN ${userJobs.scoreAttempts} + 1 >= 3 THEN NULL ELSE ${userJobs.syncedAt} END`,
     })

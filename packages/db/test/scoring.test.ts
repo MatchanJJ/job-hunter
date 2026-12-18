@@ -136,6 +136,19 @@ describe('scoring queries', () => {
       'mid',
     ]);
     await recordScoreFailure(db, uid, ['new']);
+    // A failed job sits out the rest of the Manila day, then comes back.
+    expect((await pickPending(db, uid, 10)).map((j) => j.id)).toEqual([
+      'mid',
+      'old',
+    ]);
+    await db
+      .update(userJobs)
+      .set({ scoreFailedAt: new Date(Date.now() - 86_400_000) });
+    expect((await pickPending(db, uid, 10)).map((j) => j.id)).toEqual([
+      'new',
+      'mid',
+      'old',
+    ]);
     await recordScoreFailure(db, uid, ['new']);
     expect(await getUj(db, 'new')).toMatchObject({
       status: 'pending',

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Alert } from '@/components/icons';
+import { KEY_GUIDE, Steps, Tip, WhatIsAKey } from '@/components/KeyGuide';
 import { env } from '@/lib/env';
 
 export const metadata = { title: 'Setup guide · Job Hunter' };
@@ -35,25 +35,6 @@ function Section({
     </section>
   );
 }
-
-const Steps = ({ children }: { children: ReactNode }) => (
-  <ol className="flex list-decimal flex-col gap-2 pl-5 marker:font-medium">
-    {children}
-  </ol>
-);
-
-const Tip = ({ children }: { children: ReactNode }) => (
-  <p className="bg-warning/10 flex gap-2 rounded-[10px] p-3 text-sm">
-    <Alert className="text-warning mt-0.5" />
-    <span>{children}</span>
-  </p>
-);
-
-const Ext = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="link">
-    {children}
-  </a>
-);
 
 function Contents() {
   return (
@@ -147,53 +128,17 @@ export default function SetupGuide() {
             Groq key (the main one) and a Gemini key (the backup, used when the
             main one hits its daily limit).
           </p>
+          <WhatIsAKey />
           <h3 className="mt-2 font-semibold">1. Groq</h3>
-          <Steps>
-            <li>
-              Open{' '}
-              <Ext href="https://console.groq.com/keys">
-                console.groq.com/keys
-              </Ext>{' '}
-              and sign in or create a free account.
-            </li>
-            <li>
-              Tap Create API Key, give it any name (e.g. job hunter), then
-              submit.
-            </li>
-            <li>
-              Copy the key right away. Groq shows it only once. If you lose it,
-              just make a new one.
-            </li>
-            <li>
-              In Job Hunter, paste it into the Groq key box and tap Test &amp;
-              save.
-            </li>
-          </Steps>
-          <h3 className="mt-2 font-semibold">2. Gemini</h3>
-          <Steps>
-            <li>
-              Open{' '}
-              <Ext href="https://aistudio.google.com/apikey">
-                aistudio.google.com/apikey
-              </Ext>{' '}
-              and sign in with Google.
-            </li>
-            <li>
-              Tap Create API key. If it asks for a project, let it create one.
-            </li>
-            <li>Copy the key.</li>
-            <li>
-              In Job Hunter, paste it into the Gemini key box and tap Test &amp;
-              save. Continue unlocks once both keys are saved.
-            </li>
-          </Steps>
+          <KEY_GUIDE.groq />
+          <h3 className="mt-4 font-semibold">2. Gemini</h3>
+          <KEY_GUIDE.gemini />
+          <p>Continue unlocks once both keys are saved.</p>
           <p>
             Testing your key is free: it only checks that the key works and uses
             no AI tokens.
           </p>
           <Tip>
-            &ldquo;That key didn&apos;t work&rdquo; usually means part of the
-            key was missed when copying. Copy it again, or make a new one.
             &ldquo;Rate-limited&rdquo; is fine: the key is saved and works once
             the limit resets.
           </Tip>

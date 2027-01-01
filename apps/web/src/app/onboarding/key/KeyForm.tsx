@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Check } from '@/components/icons';
+import { KEY_GUIDE, WhatIsAKey } from '@/components/KeyGuide';
 import type { KeySlot } from '@/lib/keySlots';
 import { saveLlmKey } from './actions';
 
@@ -42,7 +43,7 @@ export function KeyField({
       } else
         setError(
           r.error === 'invalid'
-            ? `That key didn't work. Copy it again from ${NAME[provider]}.`
+            ? `That key didn't work. Copy it again from ${NAME[provider]}.${provider === 'gemini' ? ' Just made it? Wait a minute, then try again.' : ''}`
             : `Couldn't reach ${NAME[provider]}. Try again.`,
         );
     });
@@ -118,13 +119,19 @@ export function KeyForm({ slots }: { slots: KeySlot[] }) {
   });
   const done = (p: Provider) =>
     !!saved[p] || !!slots.find((s) => s.provider === p)?.last4;
-  const ready = done('groq') && done('gemini');
+  const missing = (['groq', 'gemini'] as const).filter((p) => !done(p));
+  const ready = missing.length === 0;
 
   return (
     <>
+      <div className="bg-subtle mt-6 rounded-[10px] p-4 text-sm leading-relaxed">
+        <p className="mb-1 font-semibold">What is an AI key?</p>
+        <WhatIsAKey />
+      </div>
       <ol className="mt-6 flex flex-col gap-6">
         {slots.map((s, i) => {
           const fresh = saved[s.provider];
+          const Guide = KEY_GUIDE[s.provider];
           return (
             <li key={s.provider} className="border-line rounded-xl border p-4">
               <p className="flex items-center gap-2 font-semibold">
@@ -143,23 +150,36 @@ export function KeyForm({ slots }: { slots: KeySlot[] }) {
               ) : s.last4 ? (
                 <Saved last4={s.last4} rateLimited={false} />
               ) : (
-                <KeyField
-                  provider={s.provider}
-                  priority={s.priority}
-                  onSaved={(r) => setSaved((p) => ({ ...p, [s.provider]: r }))}
-                />
+                <>
+                  {/* Only the next missing key's guide starts open. */}
+                  <details
+                    open={s.provider === missing[0]}
+                    className="border-line mt-4 rounded-[10px] border p-3"
+                  >
+                    <summary className="cursor-pointer font-medium">
+                      How to get your {NAME[s.provider]} key, step by step
+                    </summary>
+                    <div className="mt-3 flex flex-col gap-3 text-sm leading-relaxed">
+                      <Guide />
+                    </div>
+                  </details>
+                  <KeyField
+                    provider={s.provider}
+                    priority={s.priority}
+                    onSaved={(r) =>
+                      setSaved((p) => ({ ...p, [s.provider]: r }))
+                    }
+                  />
+                </>
               )}
             </li>
           );
         })}
       </ol>
-      <a href="/help#ai-key" className="link mt-4 inline-block">
-        How do I get free keys? (2 min each)
-      </a>
       <p aria-live="polite" className="text-muted mt-8 text-sm">
         {ready
           ? 'Both keys saved.'
-          : 'Add both keys to continue. If one hits its daily limit, the other takes over.'}
+          : `To continue, save your ${missing.map((p) => NAME[p]).join(' and ')} key${missing.length > 1 ? 's' : ''}. Both are required: if one hits its daily limit, the other takes over.`}
       </p>
       <button
         type="button"
